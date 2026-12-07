@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { getAuthenticatedUser } from '@/lib/auth-server';
+import { getAuthenticatedUser } from '@/modules/auth/server';
+import { listStudentDirectory } from '@/modules/students/server';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
   try {
     const authUser = await getAuthenticatedUser(req);
-    if (!authUser || authUser.role !== 'admin') {
+    if (!authUser || (authUser.role !== 'admin' && authUser.role !== 'staff')) {
       return NextResponse.json(
         { error: 'Forbidden: Admin authorization required to query student directory.' },
         { status: 403 }
@@ -16,35 +16,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '30', 10), 100);
-
-    const students = await prisma.student.findMany({
-      take: limit,
-      orderBy: { registerNumber: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        registerNumber: true,
-        department: true,
-        year: true,
-        user: {
-          select: {
-            name: true,
-            avatarUrl: true,
-          },
-        },
-      },
-    });
-
-    const data = students.map((s) => ({
-      id: s.id,
-      name: s.name || s.user?.name || 'Student',
-      registerNumber: s.registerNumber,
-      regNo: s.registerNumber,
-      department: s.department,
-      dept: s.department,
-      year: s.year,
-      avatarUrl: s.user?.avatarUrl || null,
-    }));
+    const data = await listStudentDirectory(limit);
 
     return NextResponse.json({ success: true, data });
   } catch (error: any) {

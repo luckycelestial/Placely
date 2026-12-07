@@ -1,26 +1,28 @@
 "use client";
 
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import {
   LuCode,
   LuFolder,
   LuBriefcase,
 } from "react-icons/lu";
-import { cn } from "@/lib/utils";
-import { db } from "@/services/database";
-import { DEV_STUDENT_ID, getActiveStudentId, isValidUuid } from "@/lib/dev-config";
+import { cn } from "@/shared/utils";
+import { db } from "@/shared/api-client";
+import { getActiveStudentId, isValidUuid } from "@/modules/auth";
 import { toast } from "sonner";
-import { ApplicationProgress, DateModalData, TimelineEvent } from "./types";
-import { PlacementStreamsTab } from "./components/PlacementStreamsTab";
-import { CodingProfileTab } from "./components/CodingProfileTab";
-import { ProjectsPortfolioTab } from "./components/ProjectsPortfolioTab";
 import {
+  type ApplicationProgress,
+  type DateModalData,
+  type TimelineEvent,
+  PlacementStreamsTab,
+  CodingProfileTab,
+  ProjectsPortfolioTab,
   DateSlotPickerModal,
   ProjectFormModal,
   DeleteProjectConfirmModal,
   ConfirmOfferAcceptanceModal,
-} from "./components/ProgressModals";
+} from "@/modules/applications";
 
 const formatCapitalized = (str: string) => {
   if (!str) return "";
@@ -198,7 +200,7 @@ export default function ProgressPage() {
           if (typeof rules === "string") {
             try {
               parsedRules = JSON.parse(rules);
-            } catch (e) {}
+            } catch {}
           }
           if (parsedRules && Array.isArray(parsedRules.stages)) {
             driveStages = parsedRules.stages;

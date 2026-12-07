@@ -1,0 +1,409 @@
+import 'server-only';
+import { prisma } from '@/infrastructure/database/prisma';
+
+function mapDocumentRow(doc: {
+  id: string;
+  studentId: string;
+  documentType: string;
+  title: string;
+  url: string;
+  storagePath: string | null;
+  isRequired: boolean;
+  verificationStatus: string;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: doc.id,
+    student_id: doc.studentId,
+    document_type: doc.documentType,
+    title: doc.title,
+    url: doc.url,
+    storage_path: doc.storagePath,
+    is_required: doc.isRequired,
+    verification_status: doc.verificationStatus,
+    created_at: doc.createdAt.toISOString(),
+    updated_at: doc.updatedAt.toISOString(),
+  };
+}
+
+function mapNoticeRow(n: {
+  id: string;
+  title: string;
+  content: string;
+  targetDepartment: string | null;
+  targetYear: number | null;
+  isPinned: boolean | null;
+  authorAdminId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: n.id,
+    title: n.title,
+    content: n.content,
+    target_department: n.targetDepartment,
+    target_year: n.targetYear,
+    is_pinned: Boolean(n.isPinned),
+    author_admin_id: n.authorAdminId,
+    created_at: n.createdAt.toISOString(),
+    updated_at: n.updatedAt.toISOString(),
+  };
+}
+
+export async function findStudentDocumentsByStudentId(studentId: string) {
+  const rows = await prisma.studentDocument.findMany({
+    where: { studentId },
+  });
+  return rows.map(mapDocumentRow);
+}
+
+export async function upsertStudentDocumentRecord(payload: Record<string, unknown>) {
+  const id = payload.id as string | undefined;
+  const studentId = String(payload.student_id || '');
+  const documentType = String(payload.document_type || 'Document');
+  const title = String(payload.title || 'Untitled');
+  const url = String(payload.url || '');
+  const storagePath = (payload.storage_path as string | null | undefined) ?? null;
+  const isRequired = Boolean(payload.is_required);
+  const verificationStatus = String(payload.verification_status || 'pending');
+
+  const row = id
+    ? await prisma.studentDocument.upsert({
+        where: { id },
+        update: {
+          documentType,
+          title,
+          url,
+          storagePath,
+          isRequired,
+          verificationStatus,
+          updatedAt: new Date(),
+        },
+        create: {
+          id,
+          studentId,
+          documentType,
+          title,
+          url,
+          storagePath,
+          isRequired,
+          verificationStatus,
+        },
+      })
+    : await prisma.studentDocument.create({
+        data: {
+          studentId,
+          documentType,
+          title,
+          url,
+          storagePath,
+          isRequired,
+          verificationStatus,
+        },
+      });
+
+  return mapDocumentRow(row);
+}
+
+export async function deleteStudentDocumentById(id: string) {
+  await prisma.studentDocument.delete({ where: { id } });
+  return { success: true };
+}
+
+export async function findAllStudentDocuments() {
+  const rows = await prisma.studentDocument.findMany({
+    select: {
+      id: true,
+      studentId: true,
+      title: true,
+      documentType: true,
+      url: true,
+      storagePath: true,
+      verificationStatus: true,
+      updatedAt: true,
+    },
+    orderBy: { updatedAt: 'desc' },
+  });
+
+  return rows.map((d) => ({
+    id: d.id,
+    student_id: d.studentId,
+    title: d.title,
+    document_type: d.documentType,
+    url: d.url,
+    storage_path: d.storagePath,
+    verification_status: d.verificationStatus,
+    updated_at: d.updatedAt.toISOString(),
+  }));
+}
+
+export async function updateStudentDocumentVerificationById(id: string, status: string) {
+  const row = await prisma.studentDocument.update({
+    where: { id },
+    data: {
+      verificationStatus: status,
+      updatedAt: new Date(),
+    },
+  });
+  return mapDocumentRow(row);
+}
+
+export async function reviewStudentDocumentAtomic(params: {
+  documentId: string;
+  status: 'verified' | 'rejected' | 'pending';
+  remarks?: string;
+  reviewerId?: string;
+}) {
+  const { documentId, status, remarks, reviewerId } = params;
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.studentDocument.findUnique({
+      where: { id: documentId },
+      include: {
+        student: {
+          select: { userId: true, name: true },
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new Error('Document not found.');
+    }
+
+    const updated = await tx.studentDocument.update({
+      where: { id: documentId },
+      data: {
+        verificationStatus: status,
+        updatedAt: new Date(),
+      },
+    });
+
+    if (existing.student?.userId) {
+      await tx.notification.create({
+        data: {
+          userId: existing.student.userId,
+          title: `Document ${status === 'verified' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Under Review'}`,
+          message: `Your ${existing.documentType || 'document'} was marked as ${status}.${remarks ? ` Note: ${remarks}` : ''}`,
+          type: status === 'rejected' ? 'warning' : 'info',
+          isRead: false,
+          link: '/profile',
+        },
+      });
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: reviewerId || null,
+        entityType: 'student_document',
+        entityId: documentId,
+        action: `document_verification_${status}`,
+        newDataJson: { status, remarks: remarks ?? null },
+      },
+    });
+
+    return mapDocumentRow(updated);
+  });
+}
+
+export async function findStudentContextForDocuments(studentId: string) {
+  const [studentRow, docRows, noticeRows] = await Promise.all([
+    prisma.student.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        year: true,
+        department: true,
+        profiles: {
+          select: {
+            specializations: true,
+            workModePreference: true,
+          },
+        },
+      },
+    }),
+    prisma.studentDocument.findMany({
+      where: { studentId },
+    }),
+    prisma.notice.findMany(),
+  ]);
+
+  const student = studentRow
+    ? {
+        id: studentRow.id,
+        year: studentRow.year,
+        department: studentRow.department,
+        student_profiles: studentRow.profiles.map((p) => ({
+          specializations: p.specializations,
+          work_mode_preference: p.workModePreference,
+        })),
+      }
+    : null;
+
+  return {
+    student,
+    documents: docRows.map(mapDocumentRow),
+    notices: noticeRows.map(mapNoticeRow),
+  };
+}
+
+export async function insertStudentDocumentsBatch(docs: Record<string, unknown>[]) {
+  if (docs.length === 0) return [];
+  const created = await prisma.$transaction(
+    docs.map((d) =>
+      prisma.studentDocument.create({
+        data: {
+          studentId: String(d.student_id || ''),
+          title: String(d.title || 'Untitled'),
+          documentType: String(d.document_type || 'Document'),
+          url: String(d.url || ''),
+          storagePath: (d.storage_path as string | null | undefined) ?? null,
+          isRequired: Boolean(d.is_required),
+          verificationStatus: String(d.verification_status || 'Not Provided'),
+        },
+      })
+    )
+  );
+  return created.map(mapDocumentRow);
+}
+
+export async function insertSingleStudentDocument(doc: Record<string, unknown>) {
+  const created = await prisma.studentDocument.create({
+    data: {
+      studentId: String(doc.student_id || ''),
+      title: String(doc.title || 'Untitled'),
+      documentType: String(doc.document_type || 'Document'),
+      url: String(doc.url || ''),
+      storagePath: (doc.storage_path as string | null | undefined) ?? null,
+      isRequired: Boolean(doc.is_required),
+      verificationStatus: String(doc.verification_status || 'pending'),
+    },
+  });
+  return mapDocumentRow(created);
+}
+
+export async function updateStudentDocumentOwnedByStudent(
+  docId: string,
+  studentId: string,
+  updates: Record<string, unknown>
+) {
+  const existing = await prisma.studentDocument.findFirst({
+    where: { id: docId, studentId },
+    select: { id: true },
+  });
+  if (!existing) {
+    throw new Error('Document not found or not owned by student.');
+  }
+
+  const updated = await prisma.studentDocument.update({
+    where: { id: docId },
+    data: {
+      title: updates.title !== undefined ? String(updates.title) : undefined,
+      documentType: updates.document_type !== undefined ? String(updates.document_type) : undefined,
+      url: updates.url !== undefined ? String(updates.url) : undefined,
+      storagePath: updates.storage_path !== undefined ? ((updates.storage_path as string | null) ?? null) : undefined,
+      isRequired: updates.is_required !== undefined ? Boolean(updates.is_required) : undefined,
+      verificationStatus:
+        updates.verification_status !== undefined ? String(updates.verification_status) : undefined,
+      updatedAt: new Date(),
+    },
+  });
+  return mapDocumentRow(updated);
+}
+
+export async function syncResumeUrlOnProfile(studentId: string, resumeUrl: string) {
+  await prisma.studentProfile.updateMany({
+    where: { studentId },
+    data: { resumeUrl, updatedAt: new Date() },
+  });
+}
+
+export async function findAdminDocumentsOverviewData() {
+  const [studentRows, docRows, noticeRows] = await Promise.all([
+    prisma.student.findMany({
+      select: {
+        id: true,
+        name: true,
+        registerNumber: true,
+        department: true,
+        profiles: {
+          select: { resumeUrl: true },
+        },
+      },
+      orderBy: { name: 'asc' },
+    }),
+    prisma.studentDocument.findMany({
+      select: {
+        id: true,
+        studentId: true,
+        title: true,
+        documentType: true,
+        url: true,
+        storagePath: true,
+        verificationStatus: true,
+        updatedAt: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+    }),
+    prisma.notice.findMany(),
+  ]);
+
+  return {
+    students: studentRows.map((s) => ({
+      id: s.id,
+      name: s.name,
+      register_number: s.registerNumber,
+      department: s.department,
+      student_profiles: s.profiles.map((p) => ({ resume_url: p.resumeUrl })),
+    })),
+    documents: docRows.map((d) => ({
+      id: d.id,
+      student_id: d.studentId,
+      title: d.title,
+      document_type: d.documentType,
+      url: d.url,
+      storage_path: d.storagePath,
+      verification_status: d.verificationStatus,
+      updated_at: d.updatedAt.toISOString(),
+    })),
+    notices: noticeRows.map(mapNoticeRow),
+  };
+}
+
+export async function deleteNoticeById(noticeId: string) {
+  await prisma.notice.delete({ where: { id: noticeId } });
+}
+
+export async function deleteStudentDocumentsByTitle(title: string) {
+  await prisma.studentDocument.deleteMany({ where: { title } });
+}
+
+export async function insertDocumentRequestNotice(payload: {
+  title: string;
+  content: string;
+  isPinned?: boolean;
+}) {
+  const row = await prisma.notice.create({
+    data: {
+      title: payload.title,
+      content: payload.content,
+      isPinned: payload.isPinned ?? true,
+    },
+  });
+  return mapNoticeRow(row);
+}
+
+export async function updateDocumentRequestNoticeById(
+  noticeId: string,
+  payload: { title: string; content: string }
+) {
+  const row = await prisma.notice.update({
+    where: { id: noticeId },
+    data: {
+      title: payload.title,
+      content: payload.content,
+      updatedAt: new Date(),
+    },
+  });
+  return mapNoticeRow(row);
+}

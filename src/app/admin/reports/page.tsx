@@ -1,6 +1,6 @@
 "use client";
 
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   LuChartPie,
@@ -10,29 +10,31 @@ import {
   LuCalendar,
   LuActivity,
 } from "react-icons/lu";
-import { db } from "@/services/database";
-import { getSettingByKey, DEFAULT_CUSTOM_GROUPS, type CustomGroup } from "@/services/settings";
-import { ExportDropdown } from "@/components/ui/ExportDropdown";
-import { exportToExcel } from "@/lib/export-utils";
+import { db } from "@/shared/api-client";
+import { getSettingByKey, DEFAULT_CUSTOM_GROUPS, type CustomGroup } from "@/modules/administration";
+import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
+import { exportToExcel } from "@/shared/utils";
 import { toast } from "sonner";
 import {
-  ReportStats,
-  TrendPoint,
-  DeptData,
-  CompanyData,
-  YearData,
-  AnalyticsTab,
-  Selection,
-  CrossAnalyticsStudent,
+  type ReportStats,
+  type TrendPoint,
+  type DeptData,
+  type CompanyData,
+  type YearData,
+  type AnalyticsTab,
+  type Selection,
+  type CrossAnalyticsStudent,
   getClientCrossAnalytics,
-} from "./types";
-import { TabBtn, PlacedStudentsDirectoryTable, PredictiveTeaser } from "./components/ReportsUiPrimitives";
-import { DrillDownPanel } from "./components/DrillDownPanel";
-import { OverviewTab } from "./components/OverviewTab";
-import { DepartmentTab } from "./components/DepartmentTab";
-import { CompanyTab } from "./components/CompanyTab";
-import { YearTab } from "./components/YearTab";
-import { GroupTab } from "./components/GroupTab";
+  TabBtn,
+  PlacedStudentsDirectoryTable,
+  PredictiveTeaser,
+  DrillDownPanel,
+  OverviewTab,
+  DepartmentTab,
+  CompanyTab,
+  YearTab,
+  GroupTab,
+} from "@/modules/analytics";
 
 export default function ReportsPage() {
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -338,7 +340,7 @@ export default function ReportsPage() {
 
       {/* Print header */}
       <div className="hidden print-only mb-8 border-b-2 border-primary pb-6">
-        <h1 className="text-3xl font-black uppercase tracking-tighter">CareerBridge Placement Report</h1>
+        <h1 className="text-3xl font-black uppercase tracking-tighter">Placely Placement Report</h1>
         <p className="text-muted font-bold">Generated · {new Date().toLocaleDateString()}</p>
       </div>
 

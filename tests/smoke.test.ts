@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PrismaClient } from '@prisma/client';
-import { getInfrastructureMetrics } from '../src/server/services/infrastructure';
-import { serverDb } from '../src/lib/server-db';
+import { getInfrastructureMetrics } from '../src/modules/administration/server';
+import { serverDb } from '../src/infrastructure/database/server-db';
 
 const prisma = new PrismaClient();
 

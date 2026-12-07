@@ -3,13 +3,13 @@
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { LuMoveRight, LuPlus, LuSlidersHorizontal, LuX, LuRotateCcw, LuSearch, LuFilter, LuEye } from "react-icons/lu";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { db } from "@/services/database";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { db } from "@/shared/api-client";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { ExportDropdown } from "@/components/ui/ExportDropdown";
-import { exportToPDF } from "@/lib/export-utils";
-import { getSettingByKey } from "@/services/settings";
+import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
+import { exportToPDF } from "@/shared/utils";
+import { getSettingByKey } from "@/modules/administration";
 import {
   type Stage,
   type Application,
@@ -18,12 +18,16 @@ import {
   getMetaStageId,
   getCandidateMetaStage,
   resolveStagesForDrive,
-} from "./types";
-import { AtsColumn, type AtsDrive } from "./ats-column";
-import { AddStageModal, RemoveStageModal, MoveSelectedModal } from "./ats-modals";
+  AtsColumn,
+  type AtsDrive,
+  AddStageModal,
+  RemoveStageModal,
+  MoveSelectedModal,
+} from "@/modules/applications";
 
 interface AtsAppRecord {
   id: string;
+  drive_id?: string;
   current_stage?: string;
   outcome?: string | number;
   updated_at?: string;
@@ -111,6 +115,7 @@ function ATSTrackerContent() {
           const company = Array.isArray(drive?.companies) ? drive.companies[0] : drive?.companies;
           return {
             id: app.id,
+            driveId: app.drive_id,
             name: user?.name || "Unknown",
             regNo: student?.register_number || "N/A",
             rollNo: student?.roll_number || student?.register_number || "N/A",
@@ -182,102 +187,8 @@ function ATSTrackerContent() {
   }, [search]);
 
   useEffect(() => {
-    let ignore = false;
-    async function load() {
-      try {
-        const [appsData, drivesData, batchesData, deptsData] = await Promise.all([
-          db.getApplications({
-            driveId: activeDrive === "All Drives" ? undefined : activeDrive,
-            batch: activeBatch === "All Batches" ? undefined : activeBatch,
-            department: activeDept === "All Departments" ? undefined : activeDept,
-            startDate: startDate || undefined,
-            endDate: endDate || undefined,
-            search: debouncedSearch.trim() || undefined,
-            limit: 1000,
-          }),
-          db.getDrives(),
-          db.getDistinctBatches(),
-          db.getDistinctDepartments(),
-        ]);
-        if (ignore) return;
-
-        setApplications(
-          appsData.map((app: AtsAppRecord) => {
-            const student = Array.isArray(app.students) ? app.students[0] : app.students;
-            const user = Array.isArray(student?.users) ? student.users[0] : student?.users;
-            const drive = Array.isArray(app.job_drives) ? app.job_drives[0] : app.job_drives;
-            const company = Array.isArray(drive?.companies) ? drive.companies[0] : drive?.companies;
-            return {
-              id: app.id,
-              name: user?.name || "Unknown",
-              regNo: student?.register_number || "N/A",
-              rollNo: student?.roll_number || student?.register_number || "N/A",
-              dept: student?.department || "N/A",
-              batch: drive?.batch || "N/A",
-              company: company?.name || "Unknown",
-              role: drive?.role_title || "N/A",
-              stage: app.current_stage || "applied",
-              ctc: app.outcome ? String(app.outcome).replace(/[^0-9.]/g, "") : "",
-              updated: db.formatRelativeTime(app.updated_at),
-              avatar: (user?.name || "U")
-                .split(" ")
-                .map((n: string) => n[0])
-                .join("")
-                .toUpperCase()
-                .substring(0, 2),
-            };
-          })
-        );
-
-        setDrives(drivesData as AtsDrive[]);
-        setBatches(batchesData);
-        setDepartments(deptsData);
-
-        const defaultStagesData = await getSettingByKey<Stage[]>('default_ats_stages', DEFAULT_STAGES);
-        setDefaultStages(defaultStagesData);
-
-        // Resolve stages for the selected drive
-        if (activeDrive !== "All Drives") {
-          const drive = (drivesData as AtsDrive[]).find((d) => d.id === activeDrive);
-          let savedStages: Stage[] | null = null;
-          try {
-            const rules =
-              typeof drive?.eligibility_rules === "string"
-                ? JSON.parse(drive.eligibility_rules)
-                : drive?.eligibility_rules;
-            savedStages = (rules as { stages?: Stage[] } | null | undefined)?.stages ?? null;
-          } catch (e) {
-            console.error("Failed to parse stages:", e);
-          }
-
-          const resolved = (savedStages && savedStages.length > 0) ? savedStages : defaultStagesData;
-
-          // Verify we have all stages represented
-          const merged = [...resolved];
-          appsData.forEach((app: AtsAppRecord) => {
-            const st = app.current_stage;
-            if (st && st !== "applied") {
-              if (!merged.find((m) => m.id === st))
-                merged.push({ id: st as string, name: st as string, color: "bg-gray-500" });
-            }
-          });
-          setStages(merged);
-        } else {
-          setStages(GLOBAL_META_STAGES);
-        }
-      } catch (error) {
-        console.error("Failed to load ATS data:", error);
-      } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
-      }
-    }
-    load();
-    return () => {
-      ignore = true;
-    };
-  }, [activeDrive, activeBatch, activeDept, startDate, endDate, debouncedSearch]);
+    void loadInitialData();
+  }, [loadInitialData]);
 
   useEffect(() => {
     if (!openMappingDropdown) return;
@@ -300,9 +211,11 @@ function ATSTrackerContent() {
     if (activeDrive === "All Drives") {
       const candidate = applications.find((a) => a.id === id);
       if (candidate) {
-        const driveObj = drives.find(
-          (d) => `${d.companies?.name} - ${d.role_title}` === `${candidate.company} - ${candidate.role}`
-        );
+        const driveObj = candidate.driveId
+          ? drives.find((d) => d.id === candidate.driveId)
+          : drives.find(
+              (d) => `${d.companies?.name} - ${d.role_title}` === `${candidate.company} - ${candidate.role}`
+            );
         const driveStages = resolveStagesForDrive(driveObj);
         const match = driveStages.find((s) => getCandidateMetaStage(s.id, driveStages) === targetStageId);
         if (match) resolvedStageId = match.id;

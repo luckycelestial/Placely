@@ -12,16 +12,16 @@ import {
   LuPlus,
   LuX
 } from "react-icons/lu";
-import { cn } from "@/lib/utils";
-import { 
-  getSystemSettings, 
+import { cn } from "@/shared/utils/cn";
+import {
+  getSystemSettings,
   updateSystemSettings,
   getSettingByKey,
-  updateSettingByKey
-} from "@/services/settings";
-import { getBatchList, getRomanYear } from "@/lib/batch-utils";
+  updateSettingByKey,
+} from "@/modules/administration";
+import { getBatchList, getRomanYear } from "@/shared/utils/batch-utils";
 import { toast } from "sonner";
-import type { Stage } from "@/app/admin/ats/types";
+import type { Stage } from "@/modules/applications";
 
 const SECTIONS = [
   { id: "general", title: "General", icon: LuSettings, description: "College identity and basic info." },

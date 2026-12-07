@@ -17,13 +17,12 @@ import {
   LuUpload,
   LuCloudUpload
 } from "react-icons/lu";
-import { cn, isStudentInAudience } from "@/lib/utils";
-import { supabase } from "@/lib/supabase";
-import { DEV_STUDENT_ID, getActiveStudentId, isValidUuid } from "@/lib/dev-config";
+import { cn } from "@/shared/utils";
+import { isStudentInAudience } from "@/modules/communications";
+import { getActiveStudentId, isValidUuid } from "@/modules/auth";
 import { toast } from "sonner";
-import { getSystemSettings, getSettingByKey } from "@/services/settings";
-import { getYearFromBatch, getBatchRangeFromYear, getRomanYear } from "@/lib/batch-utils";
-import { uploadFileToR2, getSignedDownloadUrl, deleteFileFromR2 } from "@/lib/api-client";
+import { getYearFromBatch, getBatchRangeFromYear, getRomanYear } from "@/shared/utils/batch-utils";
+import { apiCall, uploadFileToR2, getSignedDownloadUrl, deleteFileFromR2 } from "@/shared/api-client";
 
 function getGoogleDrivePreviewUrl(url: string): string | null {
   if (!url) return null;
@@ -85,7 +84,7 @@ export default function DocumentsCenterPage() {
   // Form states
   const [title, setTitle] = useState("");
   const [type, setType] = useState("Resume");
-  const [format, setFormat] = useState<"link" | "file">("file");
+  const [, setFormat] = useState<"link" | "file">("file");
   const [uploadMode, setUploadMode] = useState<"file" | "link">("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -117,39 +116,25 @@ export default function DocumentsCenterPage() {
     try {
       setLoading(true);
 
-      // Fetch current student details
-      const { data: student, error: studentErr } = await supabase
-        .from('students')
-        .select(`
-          id,
-          year,
-          department,
-          student_profiles (specializations),
-          student_preferences (work_mode_preference)
-        `)
-        .eq('id', activeStudentId)
-        .maybeSingle();
+      // Fetch student documents overview securely via server RPC
+      const overview = await apiCall<{
+        student: {
+          id: string;
+          year?: number;
+          department?: string;
+          student_profiles?: { specializations?: string[]; work_mode_preference?: string } | { specializations?: string[]; work_mode_preference?: string }[];
+        } | null;
+        documents: any[];
+        notices: any[];
+        settings: { isAcademicYearCompleted: boolean };
+        deletedDefaults: string[];
+      }>("getStudentDocumentsOverview", activeStudentId);
 
-      if (studentErr) {
-        console.warn("Failed to fetch student profile details:", studentErr);
-      }
-
-      const { data: existingDocs, error } = await supabase
-        .from('student_documents')
-        .select('*')
-        .eq('student_id', activeStudentId);
-
-      if (error) throw error;
-
-      // Fetch active document request notices
-      const { data: noticesData } = await supabase
-        .from('notices')
-        .select('*')
-        .eq('status', 'published');
-
-      // Load system settings to check if academic year is completed
-      const settings = await getSystemSettings();
-      const isCompleted = settings.isAcademicYearCompleted;
+      const student = overview.student;
+      const existingDocs = overview.documents;
+      const noticesData = overview.notices;
+      const isCompleted = overview.settings?.isAcademicYearCompleted ?? false;
+      const deletedDefaults = overview.deletedDefaults || [];
 
       // Prepare student info for matching notice audience
       let studentBatchLabel = "";
@@ -162,20 +147,17 @@ export default function DocumentsCenterPage() {
           const yearNum = getYearFromBatch(student.year, isCompleted);
           studentBatchLabel = `${range.startYear} - ${range.endYear} : ${getRomanYear(yearNum)}`;
         }
-        
+
         const profiles = student.student_profiles;
         if (profiles) {
-          studentSpecializations = (Array.isArray(profiles) ? profiles[0] : profiles)?.specializations || [];
-        }
-
-        const preferences = student.student_preferences;
-        if (preferences) {
-          const rawPref = (Array.isArray(preferences) ? preferences[0] : preferences)?.work_mode_preference || "";
+          const prof = Array.isArray(profiles) ? profiles[0] : profiles;
+          studentSpecializations = prof?.specializations || [];
+          const rawPref = prof?.work_mode_preference || "";
           if (rawPref.trim().startsWith('{')) {
             try {
               const parsed = JSON.parse(rawPref);
               studentPlacementGroup = parsed["placement_groups"] || parsed["placement_group"] || "";
-            } catch (e) {
+            } catch {
               studentPlacementGroup = rawPref;
             }
           } else {
@@ -184,38 +166,23 @@ export default function DocumentsCenterPage() {
         }
       }
 
-      // Fetch deleted default documents settings
-      let deletedDefaults: string[] = [];
-      try {
-        deletedDefaults = await getSettingByKey<string[]>('deleted_default_documents', []);
-      } catch (err) {
-        console.warn("Failed to load deleted default documents settings:", err);
-      }
-
       let mapped: Document[] = [];
 
       if (!existingDocs || existingDocs.length === 0) {
         // Seed initial documents in database
         const initialDocs = INITIAL_DOCUMENTS
-          .filter(d => !deletedDefaults.some(deleted => deleted.toLowerCase() === d.title.toLowerCase()))
+          .filter(d => !deletedDefaults.some((deleted: string) => deleted.toLowerCase() === d.title.toLowerCase()))
           .map(doc => ({
-            student_id: activeStudentId,
             title: doc.title,
             document_type: doc.type,
             url: doc.reference,
             storage_path: (doc as any).format === "file" ? doc.reference : "",
             is_required: doc.isRequired,
-            verification_status: doc.status,
           }));
-        
-        const { data: inserted, error: insertError } = await supabase
-          .from('student_documents')
-          .insert(initialDocs)
-          .select();
 
-        if (insertError) throw insertError;
-        
-        mapped = (inserted || []).map(doc => ({
+        const inserted = await apiCall<any[]>("seedStudentDefaultDocuments", activeStudentId, initialDocs);
+
+        mapped = (inserted || []).map((doc: any) => ({
           id: doc.id,
           title: doc.title,
           type: doc.document_type,
@@ -228,8 +195,8 @@ export default function DocumentsCenterPage() {
         }));
       } else {
         mapped = existingDocs
-          .filter(doc => doc.title && !deletedDefaults.some(deleted => deleted.toLowerCase() === doc.title.toLowerCase()))
-          .map(doc => ({
+          .filter((doc: any) => doc.title && !deletedDefaults.some((deleted: string) => deleted.toLowerCase() === doc.title.toLowerCase()))
+          .map((doc: any) => ({
             id: doc.id,
             title: doc.title,
             type: doc.document_type,
@@ -248,7 +215,9 @@ export default function DocumentsCenterPage() {
         noticesData
           .filter(notice => notice.title && notice.title.startsWith('[Document Request]'))
           .forEach(notice => {
-            const aud = notice.audience || "All Batches";
+            const rawBody = notice.body || notice.content || "";
+            const audMatch = rawBody.match(/\[Audience:\s*([^\]]+)\]/);
+            const aud = notice.audience || (audMatch?.[1]?.trim() || "All Batches");
             
             const isTargeted = isStudentInAudience(
               {
@@ -269,7 +238,7 @@ export default function DocumentsCenterPage() {
 
             if (!alreadyExists) {
               let cat = 'Other';
-              const catMatch = notice.body && notice.body.match(/^\[Category:\s*([^\]]+)\]/);
+              const catMatch = rawBody.match(/\[Category:\s*([^\]]+)\]/);
               if (catMatch && catMatch[1]) {
                 cat = catMatch[1].trim();
               }
@@ -338,7 +307,6 @@ export default function DocumentsCenterPage() {
 
     let finalUrl = reference.trim();
     let finalStoragePath = "";
-    let finalFormat: "file" | "link" = "link";
 
     if (uploadMode === "file") {
       if (!selectedFile) {
@@ -359,7 +327,6 @@ export default function DocumentsCenterPage() {
         );
         finalUrl = uploadData.url;
         finalStoragePath = uploadData.key;
-        finalFormat = "file";
       } catch (err: any) {
         console.error("Upload error:", err);
         toast.error(err.message || "Failed to upload file to Cloudflare R2.");
@@ -371,46 +338,18 @@ export default function DocumentsCenterPage() {
         toast.error('Must be a Google Drive or Google Docs link.');
         return;
       }
-
-      setValidatingLink(true);
-      try {
-        const res = await fetch(`/api/validate-drive-link?url=${encodeURIComponent(finalUrl)}`);
-        const valData = await res.json();
-        if (!valData.valid) {
-          toast.error(valData.error || 'Failed to validate Google Drive link.');
-          setValidatingLink(false);
-          return;
-        }
-      } catch (err) {
-        toast.error("Failed to validate Google Drive link.");
-        setValidatingLink(false);
-        return;
-      }
     }
 
     try {
-      const activeId = getActiveStudentId() || DEV_STUDENT_ID;
-      const { error } = await supabase
-        .from('student_documents')
-        .insert([{
-          student_id: activeId,
-          title: title.trim(),
-          document_type: type,
-          url: finalUrl,
-          storage_path: finalStoragePath,
-          is_required: isRequired,
-          verification_status: "pending"
-        }]);
-
-      if (error) throw error;
-
-      // Sync primary resume to student profile
-      if (type === "Resume") {
-        await supabase
-          .from("student_profiles")
-          .update({ resume_url: finalUrl })
-          .eq("student_id", activeId);
-      }
+      const activeId = getActiveStudentId();
+      await apiCall("createStudentDocumentEntry", {
+        studentId: activeId,
+        title: title.trim(),
+        documentType: type,
+        url: finalUrl,
+        storagePath: finalStoragePath,
+        isRequired,
+      });
 
       toast.success(uploadMode === "file" ? "File uploaded to Cloudflare R2 successfully!" : "Document link added successfully.");
       await fetchDocs(); // Reload from DB
@@ -431,7 +370,6 @@ export default function DocumentsCenterPage() {
 
     let finalUrl = selectedDoc.reference;
     let finalStoragePath = selectedDoc.storagePath || "";
-    let finalFormat = selectedDoc.format;
 
     if (uploadMode === "file") {
       if (selectedFile) {
@@ -455,7 +393,6 @@ export default function DocumentsCenterPage() {
 
           finalUrl = uploadData.url;
           finalStoragePath = uploadData.key;
-          finalFormat = "file";
         } catch (err: any) {
           console.error("Upload error:", err);
           toast.error(err.message || "Failed to upload file to Cloudflare R2.");
@@ -474,66 +411,24 @@ export default function DocumentsCenterPage() {
         return;
       }
 
-      setValidatingLink(true);
-      try {
-        const res = await fetch(`/api/validate-drive-link?url=${encodeURIComponent(cleanUrl)}`);
-        const valData = await res.json();
-        if (!valData.valid) {
-          toast.error(valData.error || 'Failed to validate Google Drive link.');
-          setValidatingLink(false);
-          return;
-        }
-        finalUrl = cleanUrl;
-        finalStoragePath = "";
-        finalFormat = "link";
-      } catch (err) {
-        toast.error("Failed to validate Google Drive link.");
-        setValidatingLink(false);
-        return;
-      }
+      finalUrl = cleanUrl;
+      finalStoragePath = "";
     }
 
     const isVirtual = selectedDoc.id.toString().startsWith('req-');
 
     try {
-      if (isVirtual) {
-        const activeId = getActiveStudentId() || DEV_STUDENT_ID;
-        const { error: err } = await supabase
-          .from('student_documents')
-          .insert([{
-            student_id: activeId,
-            title: title.trim(),
-            document_type: type,
-            url: finalUrl,
-            storage_path: finalStoragePath,
-            is_required: isRequired,
-            verification_status: "pending"
-          }]);
-        if (err) throw err;
-      } else {
-        const { error: err } = await supabase
-          .from('student_documents')
-          .update({
-            title: title.trim(),
-            document_type: type,
-            url: finalUrl,
-            storage_path: finalStoragePath,
-            is_required: isRequired,
-            verification_status: "pending",
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', selectedDoc.id);
-        if (err) throw err;
-      }
-
-      // Sync primary resume to student profile
-      if (type === "Resume") {
-        const activeStudentId = getActiveStudentId();
-        await supabase
-          .from("student_profiles")
-          .update({ resume_url: finalUrl })
-          .eq("student_id", activeStudentId);
-      }
+      const activeId = getActiveStudentId();
+      await apiCall("updateStudentDocumentEntry", {
+        docId: selectedDoc.id,
+        studentId: activeId,
+        title: title.trim(),
+        documentType: type,
+        url: finalUrl,
+        storagePath: finalStoragePath,
+        isRequired,
+        isVirtual,
+      });
 
       toast.success("Document updated successfully.");
       await fetchDocs(); // Reload from DB
@@ -556,12 +451,7 @@ export default function DocumentsCenterPage() {
         deleteFileFromR2(selectedDoc.storagePath).catch((e) => console.warn("Failed to delete from R2:", e));
       }
 
-      const { error } = await supabase
-        .from('student_documents')
-        .delete()
-        .eq('id', selectedDoc.id);
-
-      if (error) throw error;
+      await apiCall("deleteStudentDocument", selectedDoc.id);
       toast.success("Document deleted.");
       await fetchDocs(); // Reload from DB
       setIsDeleteModalOpen(false);

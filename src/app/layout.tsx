@@ -19,13 +19,12 @@ const ibmPlex = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "CareerBridge | Student Portal",
+  title: "Placely | Placement Portal",
   description: "Manage your placement journey with ease.",
 };
 
 import { Toaster } from "sonner";
-import { DevDock } from "@/components/dev/DevDock";
-import { ThemeSync } from "@/components/theme-sync";
+import { ThemeSync } from "@/shared/components/theme-sync";
 
 export default function RootLayout({
   children,
@@ -37,7 +36,6 @@ export default function RootLayout({
       <body className="font-sans antialiased" suppressHydrationWarning>
         <ThemeSync />
         {children}
-        <DevDock />
         <Toaster position="top-right" richColors closeButton />
       </body>
     </html>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { verifyTurnstileToken } from "@/lib/turnstile-server";
+import { verifyTurnstileToken } from "@/infrastructure/integrations";
 
 export async function POST(req: Request) {
   try {

@@ -1,30 +1,22 @@
 "use client";
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 
 import { useState, useEffect } from "react";
 import { 
   LuFileText, 
-  LuTimer, 
   LuSend, 
   LuAward,
   LuArrowRight,
   LuBell
 } from "react-icons/lu";
 import Link from "next/link";
-import { 
-  SiMeta, 
-  SiNetflix 
-} from "react-icons/si";
-import { FaAmazon } from "react-icons/fa";
-import { StatCard } from "@/components/ui/stat-card";
-import { ProfileCompleteness } from "@/components/student/profile-completeness";
-import { ActiveDrives } from "@/components/student/active-drives";
-import { NotificationInbox } from "@/components/student/notification-inbox";
-import { db } from "@/services/database";
-import { getActiveStudentId, isValidUuid } from "@/lib/dev-config";
-import { isStudentInAudience } from "@/lib/utils";
-import { getBatchRangeFromYear } from "@/lib/batch-utils";
-import { getSystemSettings } from "@/services/settings";
+import { StatCard } from "@/shared/components/ui/stat-card";
+import { ProfileCompleteness } from "@/modules/students";
+import { ActiveDrives } from "@/modules/placements";
+import { NotificationInbox, isStudentInAudience } from "@/modules/communications";
+import { db } from "@/shared/api-client";
+import { getActiveStudentId, isValidUuid } from "@/modules/auth";
+import { getBatchRangeFromYear } from "@/shared/utils";
 
 
 
@@ -106,7 +98,7 @@ export default function DashboardPage() {
             try {
               const parsed = JSON.parse(rawPref);
               placementGroup = parsed["placement_groups"] || parsed["placement_group"] || "";
-            } catch (e) {}
+            } catch {}
           } else {
             placementGroup = rawPref;
           }

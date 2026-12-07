@@ -1,5 +1,5 @@
 "use client";
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 
 import { useState, useEffect, useCallback } from "react";
 import { 
@@ -18,22 +18,20 @@ import {
   LuX,
   LuPencil
 } from "react-icons/lu";
-import { cn } from "@/lib/utils";
-import { db } from "@/services/database";
-import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { SearchableSelect } from '@/components/ui/SearchableSelect';
+import { cn } from "@/shared/utils/cn";
+import { db } from "@/shared/api-client";
+import { CompanyLogo } from "@/shared/components/ui/CompanyLogo";
+import { SearchableSelect } from '@/shared/components/ui/SearchableSelect';
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import { ExportDropdown } from "@/components/ui/ExportDropdown";
-import { exportToExcel, exportToPDF } from "@/lib/export-utils";
-import type { CompanyDialogData } from "./company-dialog";
-import type { DriveTemplateRecord } from "./template-dialog";
-import type { DriveDialogRecord } from "./drive-dialog";
+import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
+import { exportToExcel, exportToPDF } from "@/shared/utils/export-utils";
+import type { CompanyDialogData, DriveTemplateRecord, DriveDialogRecord } from "@/modules/placements";
 
-const DriveDialog = dynamic(() => import("./drive-dialog"), { ssr: false });
-const CompanyDialog = dynamic(() => import("./company-dialog"), { ssr: false });
-const TemplateDialog = dynamic(() => import("./template-dialog"), { ssr: false });
+const DriveDialog = dynamic(() => import("@/modules/placements").then((m) => m.DriveDialog), { ssr: false });
+const CompanyDialog = dynamic(() => import("@/modules/placements").then((m) => m.CompanyDialog), { ssr: false });
+const TemplateDialog = dynamic(() => import("@/modules/placements").then((m) => m.TemplateDialog), { ssr: false });
 
 export interface DriveEligibility {
   branches?: string[];
@@ -742,7 +740,7 @@ export default function DrivesPage() {
                   <div className="space-y-4 pt-4 border-t border-border-subtle/50">
                     <div className="flex items-center gap-3 text-sm font-medium text-foreground/80">
                       <LuGlobe size={16} className="text-primary" />
-                      <a href={company.website} target="_blank" className="hover:underline truncate">{company.website?.replace('https://', '') || 'careerbridge.io'}</a>
+                      <a href={company.website} target="_blank" className="hover:underline truncate">{company.website?.replace('https://', '') || 'placely.io'}</a>
                     </div>
                     <div className="flex items-center gap-3 text-sm font-medium text-foreground/80">
                       <LuMail size={16} className="text-primary" />

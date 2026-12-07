@@ -5,7 +5,7 @@ import type { NextRequest } from 'next/server';
  * Next.js 16 Proxy Convention
  * Replaces deprecated middleware.ts
  */
-export function proxy(request: NextRequest) {
+export function proxy(_request: NextRequest) {
   const response = NextResponse.next();
 
   // Security Headers

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { R2_LIMITS, StorageCategory, uploadBufferToR2, deleteFileFromR2, getR2SignedDownloadUrl } from '@/lib/r2';
-import { getAuthenticatedUser } from '@/lib/auth-server';
+import { R2_LIMITS, StorageCategory, uploadBufferToR2, deleteFileFromR2, getR2SignedDownloadUrl } from '@/infrastructure/storage';
+import { getAuthenticatedUser } from '@/modules/auth/server';
 
 export const runtime = 'nodejs';
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { StudentShell } from "@/components/layout/student-shell";
+import { AppShell } from "@/shared/components/layout/app-shell";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getActiveStudentId } from "@/lib/dev-config";
+import { getAuthSession, isValidUuid, setLoggedStudentId, signOutSession } from "@/modules/auth";
+import { authenticatedFetch } from "@/shared/api-client";
 import { LuConstruction } from "react-icons/lu";
 
 const STUDENT_PORTAL_DISABLED = false;
@@ -15,19 +16,53 @@ export default function StudentLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  const [activeStudentId, setActiveStudentId] = useState<string>("");
+  const [verifiedStudentId, setVerifiedStudentId] = useState<string | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-    const id = getActiveStudentId();
-    setActiveStudentId(id);
-    if (!id) {
-      router.push("/");
+    async function verifyStudentSession() {
+      try {
+        const { data: { session } } = await getAuthSession();
+        if (!session?.access_token) {
+          setLoggedStudentId("");
+          router.push("/");
+          return;
+        }
+
+        const res = await authenticatedFetch("/api/auth/session", {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+        if (!res.ok) {
+          setLoggedStudentId("");
+          router.push("/");
+          return;
+        }
+
+        const profile = await res.json();
+        if (
+          !profile.authenticated ||
+          profile.role !== "student" ||
+          !profile.studentId ||
+          !isValidUuid(profile.studentId)
+        ) {
+          setLoggedStudentId("");
+          router.push("/");
+          return;
+        }
+
+        setLoggedStudentId(profile.studentId);
+        setVerifiedStudentId(profile.studentId);
+      } catch (err) {
+        console.error("Student authorization failed:", err);
+        setLoggedStudentId("");
+        router.push("/");
+      }
     }
+
+    verifyStudentSession();
   }, [router]);
 
-  // Feature flag: block student portal entirely
   if (STUDENT_PORTAL_DISABLED) {
     return (
       <div className="min-h-screen bg-[#08090D] flex flex-col items-center justify-center p-8 text-center relative overflow-hidden">
@@ -55,21 +90,20 @@ export default function StudentLayout({
     );
   }
 
-  if (!mounted) {
+  if (!verifiedStudentId) {
     return (
-      <div className="flex items-center justify-center h-screen bg-background text-muted text-sm font-bold">
-        Loading...
+      <div className="flex flex-col h-screen items-center justify-center bg-[#0A0A0B]">
+        <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs font-bold text-muted mt-4 uppercase tracking-widest animate-pulse">
+          Verifying credentials...
+        </p>
       </div>
     );
   }
 
-  if (!activeStudentId && !getActiveStudentId()) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-background text-muted text-sm font-bold">
-        Redirecting to sign in...
-      </div>
-    );
-  }
-
-  return <StudentShell>{children}</StudentShell>;
+  return (
+    <AppShell role="student" studentId={verifiedStudentId} onSignOut={signOutSession}>
+      {children}
+    </AppShell>
+  );
 }

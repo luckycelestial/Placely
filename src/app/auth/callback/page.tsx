@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
-import { setLoggedStudentId } from "@/lib/dev-config";
+import { setLoggedStudentId, getAuthSession, signOutSession } from "@/modules/auth";
 import { LuLoader, LuCircleAlert, LuLogOut } from "react-icons/lu";
 
 export default function AuthCallbackPage() {
@@ -13,7 +12,7 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     async function handleAuthCallback() {
       try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        const { data: { session }, error: sessionError } = await getAuthSession();
         if (sessionError) throw sessionError;
 
         if (!session) {
@@ -27,44 +26,33 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        // Query public.users table for this email
-        const { data: userData, error: userError } = await supabase
-          .from('users')
-          .select('id, role')
-          .eq('email', email)
-          .maybeSingle();
+        // Resolve user role & student profile securely via server API
+        const res = await fetch("/api/auth/session", {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+        const profile = await res.json();
 
-        if (userError) throw userError;
-
-        if (!userData) {
+        if (!res.ok || !profile.authenticated || profile.role === "guest") {
           setErrorMsg(`Email ${email} is not registered in the system. Please contact your system administrator.`);
           return;
         }
 
-        if (userData.role === 'admin') {
+        if (profile.role === "admin" || profile.role === "staff") {
           router.push("/admin/dashboard");
         } else {
-          // Student portal disabled — block student login
           if (process.env.NEXT_PUBLIC_DISABLE_STUDENT_PORTAL === "true") {
             setErrorMsg("The student portal is currently unavailable. Please contact the placement cell.");
             return;
           }
 
-          // Find student ID
-          const { data: studentData, error: studentError } = await supabase
-            .from('students')
-            .select('id')
-            .eq('user_id', userData.id)
-            .maybeSingle();
-
-          if (studentError) throw studentError;
-
-          if (!studentData) {
+          if (!profile.studentId) {
             setErrorMsg("Your email is registered but no student profile was found.");
             return;
           }
 
-          setLoggedStudentId(studentData.id);
+          setLoggedStudentId(profile.studentId);
           router.push("/dashboard");
         }
       } catch (err: unknown) {
@@ -78,7 +66,7 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await signOutSession();
     router.push("/");
   };
 

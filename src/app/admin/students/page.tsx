@@ -2,20 +2,25 @@
 
 import { useState, useEffect, Suspense, useMemo, useCallback } from "react";
 import { LuUpload, LuUserPlus } from "react-icons/lu";
-import { db } from "@/services/database";
+import { db, apiCallProtected } from "@/shared/api-client";
 import { useSearchParams, useRouter } from "next/navigation";
-import { getSystemSettings } from "@/services/settings";
-import { getBatchList } from "@/lib/batch-utils";
-import { ExportDropdown } from "@/components/ui/ExportDropdown";
-import { exportToExcel, exportToPDF } from "@/lib/export-utils";
+import { getSystemSettings } from "@/modules/administration";
+import { getBatchList } from "@/shared/utils/batch-utils";
+import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
+import { exportToExcel, exportToPDF } from "@/shared/utils/export-utils";
 import { toast } from "sonner";
 
-import type { AdminStudent, SortField } from "./types";
-import { StudentFilters } from "./components/StudentFilters";
-import { StudentTable } from "./components/StudentTable";
-import { StudentDetailModal, type StudentDetailApplication } from "./components/StudentDetailModal";
-import { AddStudentModal, EditStudentModal } from "./components/StudentFormModal";
-import { StudentImportModal } from "./components/StudentImportModal";
+import {
+  type AdminStudent,
+  type SortField,
+  StudentFilters,
+  StudentTable,
+  StudentDetailModal,
+  type StudentDetailApplication,
+  AddStudentModal,
+  EditStudentModal,
+  StudentImportModal,
+} from "@/modules/students";
 
 function StudentsPageContent() {
   const [students, setStudents] = useState<AdminStudent[]>([]);
@@ -301,18 +306,7 @@ function StudentsPageContent() {
         throw new Error("Security verification token required.");
       }
 
-      // Verify token
-      const verifyRes = await fetch("/api/turnstile/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: turnstileToken, action: "student_create" })
-      });
-      const verifyJson = await verifyRes.json();
-      if (!verifyRes.ok || !verifyJson.ok) {
-        throw new Error(verifyJson.error || "Security verification failed");
-      }
-
-      await db.createStudent(newStudent);
+      await apiCallProtected("createStudent", turnstileToken, newStudent);
       setIsAddModalOpen(false);
       setNewStudent({ name: "", email: "", personalEmail: "", regNo: "", dept: "CSE", year: batchOptions[3]?.value || "" });
       toast.success("Student created successfully!");

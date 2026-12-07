@@ -1,15 +1,18 @@
 "use client";
 
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 import { useState, useEffect, useRef } from "react";
-import { db } from "@/services/database";
-import { getActiveStudentId, isValidUuid } from "@/lib/dev-config";
-import { getSystemSettings, getSettingByKey, DEFAULT_CUSTOM_GROUPS, type CustomGroup } from "@/services/settings";
+import { db } from "@/shared/api-client";
+import { getActiveStudentId, isValidUuid } from "@/modules/auth";
+import { getSystemSettings, getSettingByKey, DEFAULT_CUSTOM_GROUPS, type CustomGroup } from "@/modules/administration";
 import { toast } from "sonner";
-import { ProfileHeaderCard } from "./components/ProfileHeaderCard";
-import { AcademicScoresCard } from "./components/AcademicScoresCard";
-import { CareerPreferencesCard } from "./components/CareerPreferencesCard";
-import { ProfessionalLinksCard } from "./components/ProfessionalLinksCard";
+import {
+  ProfileHeaderCard,
+  AcademicScoresCard,
+  CareerPreferencesCard,
+  ProfessionalLinksCard,
+  uploadAvatarClient,
+} from "@/modules/students";
 
 export default function ProfilePage() {
   const [student, setStudent] = useState<any>(null);
@@ -120,7 +123,7 @@ export default function ProfilePage() {
     try {
       const userId = student.user_id || student.users?.id;
       if (!userId) throw new Error("User ID not found in profile data");
-      const url = await db.uploadAvatar(userId, file);
+      const url = await uploadAvatarClient(userId, file);
       setStudent((prev: any) => ({ ...prev, users: { ...prev.users, avatar_url: url } }));
       toast.success("Profile picture updated successfully!");
     } catch (error: any) {

@@ -3,13 +3,10 @@
 import { 
   LuUser, 
   LuBell, 
-  LuShield, 
-  LuSmartphone, 
   LuGlobe,
   LuLogOut,
   LuCircleCheck,
   LuChevronRight,
-  LuPencil,
   LuLock,
   LuCircleHelp
 } from "react-icons/lu";
@@ -86,7 +83,7 @@ export default function SettingsPage() {
 
       <div className="pt-10 text-center border-t border-border-subtle">
         <p className="text-[10px] font-black uppercase tracking-widest text-muted/40">
-          CareerBridge v1.2.0 • Build 2026.05.02
+          Placely v1.2.0 • Build 2026.05.02
         </p>
       </div>
     </div>

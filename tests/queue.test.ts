@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enqueueJob, claimPendingJobs, executeJob } from '../src/server/services/queue';
-import { serverDb } from '../src/lib/server-db';
+import { enqueueJob, claimPendingJobs, executeJob } from '../src/infrastructure/queue';
+import { serverDb } from '../src/infrastructure/database/server-db';
 
 test('Queue Service: Enqueue and claim a pending job', async () => {
   const testPayload = {

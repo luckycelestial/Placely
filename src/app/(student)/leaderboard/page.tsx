@@ -1,6 +1,6 @@
 "use client";
 
-import { LeaderboardView } from "@/components/leaderboard/LeaderboardView";
+import { LeaderboardView } from "@/modules/analytics";
 
 export default function StudentLeaderboardPage() {
   return (

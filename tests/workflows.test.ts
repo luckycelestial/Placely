@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validatePlacementFormResponses,
-  evaluateStudentEligibility,
   type FormQuestion,
+} from '../src/modules/placements/server';
+import {
+  evaluateStudentEligibility,
   type DriveEligibilityRules,
-} from '../src/server/services/workflows';
+} from '../src/modules/eligibility/server';
 
 test('Workflows: Form Question Validation', () => {
   const questions: FormQuestion[] = [

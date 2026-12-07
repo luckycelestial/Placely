@@ -1,78 +1,175 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import dotenv from 'dotenv';
 import { NextRequest } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { POST as rpcHandler } from '../src/app/api/rpc/route';
 import { POST as uploadHandler, GET as uploadGetHandler } from '../src/app/api/upload/route';
 import { GET as studentsGetHandler } from '../src/app/api/students/route';
-import { executeJob, enqueueJob } from '../src/server/services/queue';
-import { serverDb } from '../src/lib/server-db';
-import { prisma } from '../src/lib/prisma';
+import { executeJob, enqueueJob } from '../src/infrastructure/queue';
+import { serverDb } from '../src/infrastructure/database/server-db';
+import { prisma } from '../src/infrastructure/database/prisma';
 
-test('Authorization: Non-admin users cannot call enqueueJob via RPC', async () => {
-  // 1. Unauthenticated
-  const reqUnauth = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'enqueueJob',
-      args: ['DRIVE_DEADLINE_SYNC', {}],
-    }),
+dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
+
+async function createRealTestIdentity(role: 'admin' | 'student') {
+  const unique = `${role}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const email = `${unique}@placely.test`;
+  const password = `TestPass!_${unique}`;
+
+  const { data: created, error: createErr } = await serverDb.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
   });
-  const resUnauth = await rpcHandler(reqUnauth);
-  assert.equal(resUnauth.status, 401);
+  if (createErr || !created.user) {
+    throw new Error(`Failed to create test auth user: ${createErr?.message}`);
+  }
+  const userId = created.user.id;
 
-  // 2. Student role
-  const reqStudent = new Request('http://localhost:3000/api/rpc', {
+  await prisma.user.create({
+    data: {
+      id: userId,
+      email,
+      name: `Test ${role}`,
+      role,
+    },
+  });
+
+  let studentId: string | undefined;
+  if (role === 'student') {
+    const student = await prisma.student.create({
+      data: {
+        userId,
+        registerNumber: `REG_${unique}`.toUpperCase(),
+        department: 'CSE',
+        year: 2027,
+        cgpa: 8.5,
+      },
+    });
+    studentId = student.id;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const client = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: signInData, error: signInErr } = await client.auth.signInWithPassword({ email, password });
+  if (signInErr || !signInData.session?.access_token) {
+    throw new Error(`Failed to sign in test user: ${signInErr?.message}`);
+  }
+
+  const cleanup = async () => {
+    if (studentId) {
+      await prisma.student.deleteMany({ where: { id: studentId } });
+    }
+    await prisma.user.deleteMany({ where: { id: userId } });
+    await serverDb.auth.admin.deleteUser(userId);
+  };
+
+  return { userId, studentId, token: signInData.session.access_token, cleanup };
+}
+
+test('Production Auth: Spoofed x-placely-* headers without Bearer JWT are rejected (401)', async () => {
+  const reqSpoofAdmin = new Request('http://localhost:3000/api/rpc', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-placely-admin-email': 'admin@placement.edu',
+    },
+    body: JSON.stringify({ action: 'getStudents', args: [] }),
+  });
+  const resSpoofAdmin = await rpcHandler(reqSpoofAdmin);
+  assert.equal(resSpoofAdmin.status, 401);
+
+  const reqSpoofStudent = new Request('http://localhost:3000/api/rpc', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-placely-student-id': '00000000-0000-0000-0000-000000000001',
     },
-    body: JSON.stringify({
-      action: 'enqueueJob',
-      args: ['DRIVE_DEADLINE_SYNC', {}],
-    }),
+    body: JSON.stringify({ action: 'getDrives', args: [] }),
   });
-  const resStudent = await rpcHandler(reqStudent);
-  assert.equal(resStudent.status, 403);
-  const data = await resStudent.json();
-  assert.match(data.error, /Forbidden: Admin privileges required/);
+  const resSpoofStudent = await rpcHandler(reqSpoofStudent);
+  assert.equal(resSpoofStudent.status, 401);
+});
+
+test('Authorization: Non-admin users cannot call enqueueJob via RPC', async () => {
+  const studentIdentity = await createRealTestIdentity('student');
+  try {
+    // 1. Unauthenticated
+    const reqUnauth = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'enqueueJob',
+        args: ['DRIVE_DEADLINE_SYNC', {}],
+      }),
+    });
+    const resUnauth = await rpcHandler(reqUnauth);
+    assert.equal(resUnauth.status, 401);
+
+    // 2. Student role
+    const reqStudent = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({
+        action: 'enqueueJob',
+        args: ['DRIVE_DEADLINE_SYNC', {}],
+      }),
+    });
+    const resStudent = await rpcHandler(reqStudent);
+    assert.equal(resStudent.status, 403);
+    const data = await resStudent.json();
+    assert.match(data.error, /Forbidden: Admin privileges required/);
+  } finally {
+    await studentIdentity.cleanup();
+  }
 });
 
 test('Authorization: Student cannot mutate another student projects or documents', async () => {
-  const studentA = '00000000-0000-0000-0000-000000000001';
+  const studentIdentity = await createRealTestIdentity('student');
   const foreignProjectId = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
   const foreignDocId = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
 
-  // Attempt to delete foreign project as studentA
-  const reqProject = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': studentA,
-    },
-    body: JSON.stringify({
-      action: 'deleteStudentProject',
-      args: [foreignProjectId],
-    }),
-  });
-  const resProject = await rpcHandler(reqProject);
-  assert.equal(resProject.status, 403);
+  try {
+    // Attempt to delete foreign project as studentA
+    const reqProject = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({
+        action: 'deleteStudentProject',
+        args: [foreignProjectId],
+      }),
+    });
+    const resProject = await rpcHandler(reqProject);
+    assert.equal(resProject.status, 403);
 
-  // Attempt to delete foreign document as studentA
-  const reqDoc = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': studentA,
-    },
-    body: JSON.stringify({
-      action: 'deleteStudentDocument',
-      args: [foreignDocId],
-    }),
-  });
-  const resDoc = await rpcHandler(reqDoc);
-  assert.equal(resDoc.status, 403);
+    // Attempt to delete foreign document as studentA
+    const reqDoc = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({
+        action: 'deleteStudentDocument',
+        args: [foreignDocId],
+      }),
+    });
+    const resDoc = await rpcHandler(reqDoc);
+    assert.equal(resDoc.status, 403);
+  } finally {
+    await studentIdentity.cleanup();
+  }
 });
 
 test('Security: Outbound webhook destination restricts private IPs and metadata endpoints', async () => {
@@ -101,28 +198,36 @@ test('Security: Outbound webhook destination restricts private IPs and metadata 
 });
 
 test('Storage Security: R2 Private Document Download requires authentication and ownership', async () => {
-  // 1. Unauthenticated GET request to /api/upload
-  const reqUnauth = new NextRequest('http://localhost:3000/api/upload?key=resumes/test-student/resume.pdf');
-  const resUnauth = await uploadGetHandler(reqUnauth);
-  assert.equal(resUnauth.status, 401);
+  const studentIdentity = await createRealTestIdentity('student');
+  const adminIdentity = await createRealTestIdentity('admin');
 
-  // 2. Student requesting another student resume
-  const reqStudentOther = new NextRequest('http://localhost:3000/api/upload?key=resumes/student-victim/resume.pdf', {
-    headers: {
-      'x-placely-student-id': 'student-attacker',
-    },
-  });
-  const resStudentOther = await uploadGetHandler(reqStudentOther);
-  assert.equal(resStudentOther.status, 403);
+  try {
+    // 1. Unauthenticated GET request to /api/upload
+    const reqUnauth = new NextRequest('http://localhost:3000/api/upload?key=resumes/test-student/resume.pdf');
+    const resUnauth = await uploadGetHandler(reqUnauth);
+    assert.equal(resUnauth.status, 401);
 
-  // 3. Path traversal attack
-  const reqTraversal = new NextRequest('http://localhost:3000/api/upload?key=../secret.txt', {
-    headers: {
-      'x-placely-admin-email': 'admin@placely.test',
-    },
-  });
-  const resTraversal = await uploadGetHandler(reqTraversal);
-  assert.equal(resTraversal.status, 400);
+    // 2. Student requesting another student resume
+    const reqStudentOther = new NextRequest('http://localhost:3000/api/upload?key=resumes/student-victim/resume.pdf', {
+      headers: {
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+    });
+    const resStudentOther = await uploadGetHandler(reqStudentOther);
+    assert.equal(resStudentOther.status, 403);
+
+    // 3. Path traversal attack
+    const reqTraversal = new NextRequest('http://localhost:3000/api/upload?key=../secret.txt', {
+      headers: {
+        Authorization: `Bearer ${adminIdentity.token}`,
+      },
+    });
+    const resTraversal = await uploadGetHandler(reqTraversal);
+    assert.equal(resTraversal.status, 400);
+  } finally {
+    await studentIdentity.cleanup();
+    await adminIdentity.cleanup();
+  }
 });
 
 test('Deadline Scheduler: DRIVE_DEADLINE_SYNC closes expired drives using application_end', async () => {
@@ -178,146 +283,167 @@ test('Deadline Scheduler: DRIVE_DEADLINE_SYNC closes expired drives using applic
 });
 
 test('Student Directory Exposure: Negative authorization tests for unauthenticated and student callers', async () => {
-  // 1. Unauthenticated RPC getStudents call
-  const reqUnauth = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'getStudents', args: [] }),
-  });
-  const resUnauth = await rpcHandler(reqUnauth);
-  assert.equal(resUnauth.status, 401);
+  const studentIdentity = await createRealTestIdentity('student');
+  const adminIdentity = await createRealTestIdentity('admin');
 
-  // 2. Student RPC getStudents call
-  const reqStudent = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': '00000000-0000-0000-0000-000000000001',
-    },
-    body: JSON.stringify({ action: 'getStudents', args: [] }),
-  });
-  const resStudent = await rpcHandler(reqStudent);
-  assert.equal(resStudent.status, 403);
+  try {
+    // 1. Unauthenticated RPC getStudents call
+    const reqUnauth = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getStudents', args: [] }),
+    });
+    const resUnauth = await rpcHandler(reqUnauth);
+    assert.equal(resUnauth.status, 401);
 
-  // 3. Admin RPC getStudents call
-  const reqAdmin = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-admin-email': 'admin@placely.test',
-    },
-    body: JSON.stringify({ action: 'getStudents', args: [{ pageSize: 5 }] }),
-  });
-  const resAdmin = await rpcHandler(reqAdmin);
-  assert.equal(resAdmin.status, 200);
+    // 2. Student RPC getStudents call
+    const reqStudent = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({ action: 'getStudents', args: [] }),
+    });
+    const resStudent = await rpcHandler(reqStudent);
+    assert.equal(resStudent.status, 403);
 
-  // 4. GET /api/students without admin authorization
-  const reqApiUnauth = new Request('http://localhost:3000/api/students');
-  const resApiUnauth = await studentsGetHandler(reqApiUnauth);
-  assert.equal(resApiUnauth.status, 403);
+    // 3. Admin RPC getStudents call
+    const reqAdmin = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminIdentity.token}`,
+      },
+      body: JSON.stringify({ action: 'getStudents', args: [{ pageSize: 5 }] }),
+    });
+    const resAdmin = await rpcHandler(reqAdmin);
+    assert.equal(resAdmin.status, 200);
 
-  // 5. GET /api/students as student
-  const reqApiStudent = new Request('http://localhost:3000/api/students', {
-    headers: { 'x-placely-student-id': '00000000-0000-0000-0000-000000000001' },
-  });
-  const resApiStudent = await studentsGetHandler(reqApiStudent);
-  assert.equal(resApiStudent.status, 403);
+    // 4. GET /api/students without admin authorization
+    const reqApiUnauth = new Request('http://localhost:3000/api/students');
+    const resApiUnauth = await studentsGetHandler(reqApiUnauth);
+    assert.equal(resApiUnauth.status, 403);
 
-  // 6. GET /api/students as admin
-  const reqApiAdmin = new Request('http://localhost:3000/api/students', {
-    headers: { 'x-placely-admin-email': 'admin@placely.test' },
-  });
-  const resApiAdmin = await studentsGetHandler(reqApiAdmin);
-  assert.equal(resApiAdmin.status, 200);
+    // 5. GET /api/students as student
+    const reqApiStudent = new Request('http://localhost:3000/api/students', {
+      headers: { Authorization: `Bearer ${studentIdentity.token}` },
+    });
+    const resApiStudent = await studentsGetHandler(reqApiStudent);
+    assert.equal(resApiStudent.status, 403);
+
+    // 6. GET /api/students as admin
+    const reqApiAdmin = new Request('http://localhost:3000/api/students', {
+      headers: { Authorization: `Bearer ${adminIdentity.token}` },
+    });
+    const resApiAdmin = await studentsGetHandler(reqApiAdmin);
+    assert.equal(resApiAdmin.status, 200);
+  } finally {
+    await studentIdentity.cleanup();
+    await adminIdentity.cleanup();
+  }
 });
 
 test('System Settings Security: Public requests cannot retrieve restricted settings', async () => {
-  // 1. Public caller allowed for whitelisted setting
-  const reqPublicAllowed = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'getSettingByKey', args: ['system_status', {}] }),
-  });
-  const resPublicAllowed = await rpcHandler(reqPublicAllowed);
-  assert.equal(resPublicAllowed.status, 200);
+  const studentIdentity = await createRealTestIdentity('student');
+  const adminIdentity = await createRealTestIdentity('admin');
 
-  // 2. Public caller FORBIDDEN for administrative setting (e.g. default_ats_stages)
-  const reqPublicRestricted = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'getSettingByKey', args: ['default_ats_stages', []] }),
-  });
-  const resPublicRestricted = await rpcHandler(reqPublicRestricted);
-  assert.equal(resPublicRestricted.status, 403);
+  try {
+    // 1. Public caller allowed for whitelisted setting
+    const reqPublicAllowed = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getSettingByKey', args: ['system_status', {}] }),
+    });
+    const resPublicAllowed = await rpcHandler(reqPublicAllowed);
+    assert.equal(resPublicAllowed.status, 200);
 
-  // 3. Student caller FORBIDDEN for arbitrary sensitive key
-  const reqStudentRestricted = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': '00000000-0000-0000-0000-000000000001',
-    },
-    body: JSON.stringify({ action: 'getSettingByKey', args: ['one_student_one_job_policy', false] }),
-  });
-  const resStudentRestricted = await rpcHandler(reqStudentRestricted);
-  assert.equal(resStudentRestricted.status, 403);
+    // 2. Public caller FORBIDDEN for administrative setting (e.g. default_ats_stages)
+    const reqPublicRestricted = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'getSettingByKey', args: ['default_ats_stages', []] }),
+    });
+    const resPublicRestricted = await rpcHandler(reqPublicRestricted);
+    assert.equal(resPublicRestricted.status, 403);
 
-  // 4. Admin caller ALLOWED for administrative setting
-  const reqAdminAllowed = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-admin-email': 'admin@placely.test',
-    },
-    body: JSON.stringify({ action: 'getSettingByKey', args: ['default_ats_stages', []] }),
-  });
-  const resAdminAllowed = await rpcHandler(reqAdminAllowed);
-  assert.equal(resAdminAllowed.status, 200);
+    // 3. Student caller FORBIDDEN for arbitrary sensitive key
+    const reqStudentRestricted = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({ action: 'getSettingByKey', args: ['one_student_one_job_policy', false] }),
+    });
+    const resStudentRestricted = await rpcHandler(reqStudentRestricted);
+    assert.equal(resStudentRestricted.status, 403);
+
+    // 4. Admin caller ALLOWED for administrative setting
+    const reqAdminAllowed = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminIdentity.token}`,
+      },
+      body: JSON.stringify({ action: 'getSettingByKey', args: ['default_ats_stages', []] }),
+    });
+    const resAdminAllowed = await rpcHandler(reqAdminAllowed);
+    assert.equal(resAdminAllowed.status, 200);
+  } finally {
+    await studentIdentity.cleanup();
+    await adminIdentity.cleanup();
+  }
 });
 
 test('Profile Security: Student cannot view another student profile or modify academic records', async () => {
-  const studentA = '00000000-0000-0000-0000-000000000001';
+  const studentIdentity = await createRealTestIdentity('student');
+  const studentA = studentIdentity.studentId!;
   const victimStudentId = '00000000-0000-0000-0000-000000000002';
 
-  // 1. Student A attempts to read Student B profile
-  const reqOtherProfile = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': studentA,
-    },
-    body: JSON.stringify({
-      action: 'getStudentProfile',
-      args: [victimStudentId],
-    }),
-  });
-  const resOtherProfile = await rpcHandler(reqOtherProfile);
-  assert.equal(resOtherProfile.status, 403);
+  try {
+    // 1. Student A attempts to read Student B profile
+    const reqOtherProfile = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({
+        action: 'getStudentProfile',
+        args: [victimStudentId],
+      }),
+    });
+    const resOtherProfile = await rpcHandler(reqOtherProfile);
+    assert.equal(resOtherProfile.status, 403);
 
-  // 2. Student A attempts to modify academic records (CGPA, active_arrears) via profile update
-  const reqTamper = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': studentA,
-    },
-    body: JSON.stringify({
-      action: 'updateStudentProfile',
-      args: [
-        studentA,
-        {
-          cgpa: 9.99,
-          active_arrears: 0,
-          placement_status: 'Placed',
-          verification_status: 'Verified',
-          bio: 'Legitimate bio update',
-        },
-      ],
-    }),
-  });
-  const resTamper = await rpcHandler(reqTamper);
-  // Should succeed because sanitizeArgs strips the forbidden fields
-  assert.equal(resTamper.status, 200);
+    // 2. Student A attempts to modify academic records (CGPA, active_arrears) via profile update
+    const reqTamper = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentIdentity.token}`,
+      },
+      body: JSON.stringify({
+        action: 'updateStudentProfile',
+        args: [
+          studentA,
+          {
+            cgpa: 9.99,
+            active_arrears: 0,
+            placement_status: 'Placed',
+            verification_status: 'Verified',
+            bio: 'Legitimate bio update',
+          },
+        ],
+      }),
+    });
+    const resTamper = await rpcHandler(reqTamper);
+    // Should succeed because sanitizeArgs strips the forbidden fields
+    assert.equal(resTamper.status, 200);
+  } finally {
+    await studentIdentity.cleanup();
+  }
 });
 
 test('Database Security: Database RLS functions and academic protection trigger exist in PostgreSQL', async () => {

@@ -1,21 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prisma } from '../src/lib/prisma';
+import dotenv from 'dotenv';
+import { createClient } from '@supabase/supabase-js';
+import { prisma } from '../src/infrastructure/database/prisma';
+import { serverDb } from '../src/infrastructure/database/server-db';
+
+dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
 import {
   resolveCanonicalStatus,
   getMetaStageId,
   DEFAULT_STAGES,
-} from '../src/lib/state-engine/stage-resolver';
-import {
   validateTransition,
   canTransition,
-} from '../src/lib/state-engine/transition-rules';
+} from '../src/modules/state-engine';
 import {
   transitionApplication,
   bulkTransitionApplications,
   recalculateStudentPlacementStatus,
   safeRemoveDriveStage,
-} from '../src/server/services/state-engine/transition-engine';
+} from '../src/modules/state-engine/server';
 import { POST as rpcHandler } from '../src/app/api/rpc/route';
 
 test('Stage Resolver: Correctly resolves canonical statuses without naive substring flaws', () => {
@@ -391,18 +395,221 @@ test('RPC Security: transitionApplication requires admin authorization', async (
   const resUnauth = await rpcHandler(reqUnauth);
   assert.equal(resUnauth.status, 401);
 
-  // 2. Student caller must return 403 Forbidden
-  const reqStudent = new Request('http://localhost:3000/api/rpc', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-placely-student-id': '00000000-0000-0000-0000-000000000001',
-    },
-    body: JSON.stringify({
-      action: 'transitionApplication',
-      args: [{ applicationId: '00000000-0000-0000-0000-000000000001', targetStageId: 'selection' }],
-    }),
+  // 2. Authenticated student caller (real Supabase JWT) must return 403 Forbidden
+  const unique = `state_student_${Date.now()}`;
+  const email = `${unique}@placely.test`;
+  const password = `TestPass!_${unique}`;
+  const { data: created, error: createErr } = await serverDb.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
   });
-  const resStudent = await rpcHandler(reqStudent);
-  assert.equal(resStudent.status, 403);
+  assert.equal(createErr, null);
+  const authUserId = created.user!.id;
+
+  await prisma.user.create({
+    data: { id: authUserId, email, name: 'State Test Student', role: 'student' },
+  });
+
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+    const client = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: signInData, error: signInErr } = await client.auth.signInWithPassword({ email, password });
+    assert.equal(signInErr, null);
+
+    const reqStudent = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${signInData.session!.access_token}`,
+      },
+      body: JSON.stringify({
+        action: 'transitionApplication',
+        args: [{ applicationId: '00000000-0000-0000-0000-000000000001', targetStageId: 'selection' }],
+      }),
+    });
+    const resStudent = await rpcHandler(reqStudent);
+    assert.equal(resStudent.status, 403);
+  } finally {
+    await prisma.user.deleteMany({ where: { id: authUserId } });
+    await serverDb.auth.admin.deleteUser(authUserId);
+  }
+});
+
+test('Transition Engine: Idempotent same-stage transition does not duplicate timeline', async () => {
+  const suffix = Date.now();
+  const company = await prisma.company.create({
+    data: { name: `IdemTest Co ${suffix}` },
+  });
+  const drive = await prisma.jobDrive.create({
+    data: {
+      companyId: company.id,
+      title: `SDE Idem ${suffix}`,
+      roleTitle: 'SDE',
+      driveType: 'full_time',
+      status: 'active',
+    },
+  });
+  const student = await prisma.student.create({
+    data: {
+      registerNumber: `IDEM_${suffix}`,
+      department: 'CSE',
+      year: 2026,
+      cgpa: 8.5,
+      placementStatus: 'applied',
+    },
+  });
+  const app = await prisma.application.create({
+    data: {
+      studentId: student.id,
+      driveId: drive.id,
+      status: 'Applied',
+      currentStage: 'applied',
+    },
+  });
+
+  try {
+    const first = await transitionApplication({
+      applicationId: app.id,
+      targetStageId: 'shortlisted',
+      source: 'manual',
+    });
+    assert.equal(first.success, true);
+    assert.equal(Boolean(first.unchanged), false);
+
+    const repeat = await transitionApplication({
+      applicationId: app.id,
+      targetStageId: 'shortlisted',
+      source: 'manual',
+    });
+    assert.equal(repeat.success, true);
+    assert.equal(repeat.unchanged, true);
+
+    const timelineCount = await prisma.applicationTimeline.count({
+      where: { applicationId: app.id },
+    });
+    assert.equal(timelineCount, 1, 'Repeated same-stage transition must not duplicate timeline rows');
+  } finally {
+    await prisma.applicationTimeline.deleteMany({ where: { applicationId: app.id } });
+    await prisma.application.deleteMany({ where: { id: app.id } });
+    await prisma.student.deleteMany({ where: { id: student.id } });
+    await prisma.jobDrive.deleteMany({ where: { id: drive.id } });
+    await prisma.company.deleteMany({ where: { id: company.id } });
+  }
+});
+
+test('Transition Engine: Concurrent and stale expectedCurrentStage transitions are rejected safely', async () => {
+  const suffix = Date.now();
+  const company = await prisma.company.create({
+    data: { name: `RaceTest Co ${suffix}` },
+  });
+  const drive = await prisma.jobDrive.create({
+    data: {
+      companyId: company.id,
+      title: `SDE Race ${suffix}`,
+      roleTitle: 'SDE',
+      driveType: 'full_time',
+      status: 'active',
+    },
+  });
+  const student = await prisma.student.create({
+    data: {
+      registerNumber: `RACE_${suffix}`,
+      department: 'CSE',
+      year: 2026,
+      cgpa: 8.5,
+      placementStatus: 'applied',
+    },
+  });
+  const app = await prisma.application.create({
+    data: {
+      studentId: student.id,
+      driveId: drive.id,
+      status: 'Applied',
+      currentStage: 'applied',
+    },
+  });
+
+  try {
+    const first = await transitionApplication({
+      applicationId: app.id,
+      targetStageId: 'shortlisted',
+      expectedCurrentStage: 'applied',
+    });
+    assert.equal(first.success, true);
+
+    await assert.rejects(
+      transitionApplication({
+        applicationId: app.id,
+        targetStageId: 'rejected',
+        expectedCurrentStage: 'applied',
+      }),
+      /Concurrent update conflict/i
+    );
+  } finally {
+    await prisma.applicationTimeline.deleteMany({ where: { applicationId: app.id } });
+    await prisma.application.deleteMany({ where: { id: app.id } });
+    await prisma.student.deleteMany({ where: { id: student.id } });
+    await prisma.jobDrive.deleteMany({ where: { id: drive.id } });
+    await prisma.company.deleteMany({ where: { id: company.id } });
+  }
+});
+
+test('Transition Engine: Active PlacementPolicy caps multiple offers below upgrade multiplier', async () => {
+  const suffix = Date.now();
+  const policy = await prisma.placementPolicy.create({
+    data: {
+      name: `Policy_${suffix}`,
+      isActive: true,
+      isDefault: true,
+      maxOffersAllowed: 1,
+      upgradePolicyCtcMultiplier: 1.5,
+    },
+  });
+  const company = await prisma.company.create({
+    data: { name: `PolicyTest Co ${suffix}` },
+  });
+  const drive1 = await prisma.jobDrive.create({
+    data: { companyId: company.id, title: `Base ${suffix}`, roleTitle: 'SDE 1', driveType: 'full_time', packageCtc: '10 LPA', status: 'active' },
+  });
+  const drive2 = await prisma.jobDrive.create({
+    data: { companyId: company.id, title: `LowUpgrade ${suffix}`, roleTitle: 'SDE 2', driveType: 'full_time', packageCtc: '12 LPA', status: 'active' },
+  });
+  const student = await prisma.student.create({
+    data: { registerNumber: `POL_${suffix}`, department: 'CSE', year: 2026, cgpa: 8.5 },
+  });
+  const app1 = await prisma.application.create({
+    data: { studentId: student.id, driveId: drive1.id, status: 'Offered', currentStage: 'selection' },
+  });
+  const app2 = await prisma.application.create({
+    data: { studentId: student.id, driveId: drive2.id, status: 'Offered', currentStage: 'selection' },
+  });
+
+  try {
+    await transitionApplication({
+      applicationId: app1.id,
+      targetStageId: 'accepted',
+      actorRole: 'student',
+    });
+
+    await assert.rejects(
+      transitionApplication({
+        applicationId: app2.id,
+        targetStageId: 'accepted',
+        actorRole: 'student',
+      }),
+      /Placement policy limit reached/i
+    );
+  } finally {
+    await prisma.offer.deleteMany({ where: { studentId: student.id } });
+    await prisma.applicationTimeline.deleteMany({ where: { applicationId: { in: [app1.id, app2.id] } } });
+    await prisma.application.deleteMany({ where: { id: { in: [app1.id, app2.id] } } });
+    await prisma.student.deleteMany({ where: { id: student.id } });
+    await prisma.jobDrive.deleteMany({ where: { id: { in: [drive1.id, drive2.id] } } });
+    await prisma.company.deleteMany({ where: { id: company.id } });
+    await prisma.placementPolicy.deleteMany({ where: { id: policy.id } });
+  }
 });

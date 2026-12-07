@@ -1,5 +1,5 @@
 "use client";
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 
 import { useState, useRef, useEffect } from "react";
 import { 
@@ -17,11 +17,14 @@ import {
   LuX,
   LuFileText,
 } from "react-icons/lu";
-import { cn, formatAudienceDisplay } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import type { Notice } from "./notice-dialog";
-import type { Event } from "./event-dialog";
+import {
+  formatAudienceDisplay,
+  type Notice,
+  type Event,
+} from "@/modules/communications";
 import {
   getNoticesAll,
   getEventsAll,
@@ -32,12 +35,12 @@ import {
   createEvent,
   updateEvent,
   deleteEvent,
-} from "@/services/database";
+} from "@/shared/api-client";
 
-const NoticeDialog = dynamic(() => import("./notice-dialog"), { ssr: false });
-const EventDialog = dynamic(() => import("./event-dialog"), { ssr: false });
-const OutboxModal = dynamic(() => import("./outbox-modal"), { ssr: false });
-const RSVPModal = dynamic(() => import("./rsvp-modal"), { ssr: false });
+const NoticeDialog = dynamic(() => import("@/modules/communications").then((m) => m.NoticeDialog), { ssr: false });
+const EventDialog = dynamic(() => import("@/modules/communications").then((m) => m.EventDialog), { ssr: false });
+const OutboxModal = dynamic(() => import("@/modules/communications").then((m) => m.OutboxModal), { ssr: false });
+const RSVPModal = dynamic(() => import("@/modules/communications").then((m) => m.RSVPModal), { ssr: false });
 
 const TABS = ["Notices", "Events"];
 

@@ -1,5 +1,5 @@
 "use client";
-import { Sk } from "@/components/ui/skeleton";
+import { Sk } from "@/shared/components/ui/skeleton";
 
 import { useState, useEffect, useCallback } from "react";
 import { 
@@ -7,29 +7,17 @@ import {
   LuBuilding2, 
   LuCalendar, 
   LuTrendingUp, 
-  LuPlus, 
-  LuSearch, 
-  LuFilter,
-  LuDownload,
   LuLayoutGrid,
   LuList,
   LuArrowUpRight,
-  LuCircleCheck,
-  LuClock,
   LuChevronDown,
-  LuLoader,
-  LuFileText,
-  LuTriangleAlert
+  LuFileText
 } from "react-icons/lu";
-import { db } from "@/services/database";
-import { CompanyLogo } from "@/components/ui/CompanyLogo";
-import { cn } from "@/lib/utils";
-import DriveDialog from "../drives/drive-dialog";
+import { db } from "@/shared/api-client";
+import { CompanyLogo } from "@/shared/components/ui/CompanyLogo";
+import { cn } from "@/shared/utils/cn";
+import { DriveDialog } from "@/modules/placements";
 import { toast } from "sonner";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ExportDropdown } from "@/components/ui/ExportDropdown";
-import { exportToExcel } from "@/lib/export-utils";
 
 interface DashboardStats {
   totalStudents: number;
@@ -41,17 +29,7 @@ interface DashboardStats {
   totalOffers: number;
 }
 
-interface Activity {
-  id: string;
-  type: 'drive_created' | 'application_received' | 'placement_confirmed' | 'company_added';
-  title: string;
-  description: string;
-  timestamp: Date;
-  status?: 'success' | 'warning' | 'info' | 'error';
-}
-
 export default function AdminDashboardPage() {
-  const router = useRouter();
   const [stats, setStats] = useState<DashboardStats>({
     totalStudents: 0,
     activeDrives: 0,
@@ -63,29 +41,21 @@ export default function AdminDashboardPage() {
   });
 
   const [recentDrives, setRecentDrives] = useState<any[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
-  const [adminTasks, setAdminTasks] = useState<{ id: string; title: string; count: number }[]>([]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [isDriveDialogOpen, setIsDriveDialogOpen] = useState(false);
   const currentYear = new Date().getFullYear();
   const [yearFilter, setYearFilter] = useState(String(currentYear));
   const [loading, setLoading] = useState(true);
-  const [sidebarTab, setSidebarTab] = useState<'activity' | 'tasks'>('activity');
   const [batchOptions, setBatchOptions] = useState<string[]>([String(currentYear + 1), String(currentYear)]);
 
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
     try {
-      const [allDrives, dashboardStats, approvals, activityData, distinctBatches, tasks] = await Promise.all([
+      const [allDrives, dashboardStats, distinctBatches] = await Promise.all([
         db.getDrives(),   // fetch all, filter client-side so null-batch drives show
         db.getDashboardStats(),
-        db.getPendingApprovals(),
-        db.getRecentActivity(),
         db.getDistinctBatches(),
-        db.getAdminTasks()
       ]);
-      setAdminTasks(tasks || []);
 
       // Update batch options dynamically (sorted descending: newest first)
       setBatchOptions(distinctBatches);
@@ -97,7 +67,6 @@ export default function AdminDashboardPage() {
       });
 
       setRecentDrives(filtered.slice(0, 4));
-      setPendingApprovals(approvals.slice(0, 5));
       
       // Merge real stats with some mock calculation if needed
       setStats({
@@ -112,16 +81,6 @@ export default function AdminDashboardPage() {
           : 0
       });
 
-      // Map activity data to our Activity interface
-      setActivities(activityData.map((a: any, i: number) => ({
-        id: a.id || i.toString(),
-        type: a.type || 'drive_created',
-        title: a.title,
-        description: a.time,
-        timestamp: a.created_at ? new Date(a.created_at) : new Date(),
-        status: a.title?.includes('Created') ? 'success' : 'info'
-      })));
-
     } catch (error) {
       console.error("Failed to load dashboard data:", error);
       toast.error("Failed to load dashboard data");
@@ -133,47 +92,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
-
-  const handleExport = async () => {
-    try {
-      toast.loading("Generating report...");
-      const blob = await db.generateSystemReport();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `system_report_${new Date().toISOString().split('T')[0]}.pdf`;
-      a.click();
-      toast.dismiss();
-      toast.success("Report downloaded!");
-    } catch (error) {
-      console.error("Error generating report:", error);
-      toast.error("Failed to generate report");
-    }
-  };
-
-  const handleExportExcel = async () => {
-    const toastId = toast.loading("Generating Excel report...");
-    await new Promise(resolve => setTimeout(resolve, 50));
-    try {
-      const summaryData = [
-        { "Metric": "Total Registered Students", "Value": stats.totalStudents },
-        { "Metric": "Active Placement Drives", "Value": stats.activeDrives },
-        { "Metric": "Placed Students", "Value": stats.placedStudents },
-        { "Metric": "Unplaced Students", "Value": stats.totalStudents - stats.placedStudents },
-        { "Metric": "Placement Percentage", "Value": `${stats.placedPercentage}%` },
-        { "Metric": "Average Package (LPA)", "Value": `${stats.averagePackage} LPA` },
-        { "Metric": "Total Recruiters (Companies)", "Value": stats.totalCompanies },
-        { "Metric": "Total Offers Issued", "Value": stats.totalOffers },
-      ];
-      exportToExcel(summaryData, `System_Dashboard_Summary_${new Date().toISOString().split('T')[0]}`);
-      toast.success("Excel summary downloaded!");
-    } catch (error) {
-      console.error("Error generating Excel report:", error);
-      toast.error("Failed to generate Excel report");
-    } finally {
-      toast.dismiss(toastId);
-    }
-  };
 
   if (loading) return (
     <div className="space-y-8 animate-pulse">
@@ -438,15 +356,6 @@ function DriveCard({ drive, viewMode }: { drive: any, viewMode: 'grid' | 'list' 
           <LuArrowUpRight size={18} />
         </button>
       </div>
-    </div>
-  );
-}
-
-function TaskItem({ title, count }: { title: string, count: number }) {
-  return (
-    <div className="flex items-center justify-between p-3 rounded-2xl bg-white/50 border border-border-subtle/30 hover:border-primary/30 transition-all cursor-pointer group shadow-sm">
-      <span className="text-xs font-bold text-foreground/80 group-hover:text-primary transition-colors">{title}</span>
-      <span className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary text-[10px] font-black shadow-sm">{count}</span>
     </div>
   );
 }

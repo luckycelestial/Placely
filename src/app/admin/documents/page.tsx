@@ -3,29 +3,27 @@
 import { useState, useEffect, useCallback } from "react";
 import { 
   LuSearch, 
-  LuCircleAlert,
   LuFolderOpen,
   LuTrash2,
   LuPencil
 } from "react-icons/lu";
-import { supabase } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils/cn";
 import { toast } from "sonner";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { 
-  getSettingByKey, 
-  updateSettingByKey,
-  DEFAULT_CUSTOM_GROUPS, 
-  type CustomGroup 
-} from "@/services/settings";
-import { BroadcastModal } from "./components/BroadcastModal";
-import { ExportDropdown } from "@/components/ui/ExportDropdown";
-import { exportToExcel, exportToPDF } from "@/lib/export-utils";
-import { EditModal } from "./components/EditModal";
-import { DeleteConfirmationModal } from "./components/DeleteConfirmationModal";
-import { DetailsModal } from "./components/DetailsModal";
-import { PreviewModal } from "./components/PreviewModal";
-import { getSignedDownloadUrl } from "@/lib/api-client";
+import {
+  getSettingByKey,
+  DEFAULT_CUSTOM_GROUPS,
+  type CustomGroup,
+} from "@/modules/administration";
+import {
+  BroadcastModal,
+  EditModal,
+  DeleteConfirmationModal,
+  DetailsModal,
+  PreviewModal,
+} from "@/modules/documents";
+import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
+import { exportToExcel, exportToPDF } from "@/shared/utils/export-utils";
+import { apiCall, getSignedDownloadUrl } from "@/shared/api-client";
 
 interface StudentStatus {
   studentId: string;
@@ -81,41 +79,6 @@ const priorityOptions = [
   { value: "Reminder", label: "Reminder" },
   { value: "Urgent", label: "Urgent" }
 ];
-
-const batchOptions = (() => {
-  const currentYear = new Date().getFullYear();
-  const romanNumerals = ["I", "II", "III", "IV"];
-  const options = [{ value: "All Batches", label: "All Batches" }];
-
-  for (let i = 4; i >= 1; i--) {
-    const startYear = currentYear - (i - 1);
-    const endYear = startYear + 4;
-    const label = `${startYear} - ${endYear} : ${romanNumerals[i - 1]}`;
-    options.push({ value: label, label: label });
-  }
-  return options;
-})();
-
-function getGoogleDrivePreviewUrl(url: string): string | null {
-  if (!url) return null;
-  const fileIdMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
-  if (fileIdMatch && fileIdMatch[1]) {
-    return `https://drive.google.com/file/d/${fileIdMatch[1]}/preview`;
-  }
-  const docIdMatch = url.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
-  if (docIdMatch && docIdMatch[1]) {
-    return `https://docs.google.com/document/d/${docIdMatch[1]}/preview`;
-  }
-  const sheetIdMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-  if (sheetIdMatch && sheetIdMatch[1]) {
-    return `https://docs.google.com/spreadsheets/d/${sheetIdMatch[1]}/preview`;
-  }
-  const presIdMatch = url.match(/\/presentation\/d\/([a-zA-Z0-9_-]+)/);
-  if (presIdMatch && presIdMatch[1]) {
-    return `https://docs.google.com/presentation/d/${presIdMatch[1]}/preview`;
-  }
-  return null;
-}
 
 export default function AdminDocumentsPage() {
   const [groupedDocuments, setGroupedDocuments] = useState<GroupedDoc[]>([]);
@@ -183,32 +146,10 @@ export default function AdminDocumentsPage() {
   const executeDeleteRequest = async () => {
     if (!docToDelete) return;
     try {
-      if (docToDelete.noticeId) {
-        // 1. Delete the notice request
-        const { error } = await supabase
-          .from("notices")
-          .delete()
-          .eq("id", docToDelete.noticeId);
-
-        if (error) throw error;
-      } else {
-        // It's a default document. Save to settings to hide it.
-        const deletedDefaults = await getSettingByKey<string[]>('deleted_default_documents', []);
-        const newDeleted = [...deletedDefaults];
-        const lowerTitle = docToDelete.title.toLowerCase();
-        if (!newDeleted.includes(lowerTitle)) {
-          newDeleted.push(lowerTitle);
-          await updateSettingByKey('deleted_default_documents', newDeleted);
-        }
-      }
-
-      // 2. Also delete all student submissions for this document request
-      const { error: docsError } = await supabase
-        .from("student_documents")
-        .delete()
-        .eq("title", docToDelete.title);
-
-      if (docsError) throw docsError;
+      await apiCall("adminDeleteDocumentGroup", {
+        title: docToDelete.title,
+        noticeId: docToDelete.noticeId,
+      });
 
       toast.success("Document request and student submissions deleted successfully.");
       setDocToDelete(null);
@@ -259,34 +200,25 @@ export default function AdminDocumentsPage() {
     try {
       setLoading(true);
 
-      // Fetch all students
-      const { data: studentsData, error: studentsErr } = await supabase
-        .from("students")
-        .select("id, name, register_number, department, student_profiles(resume_url)")
-        .order("name", { ascending: true });
+      // Fetch students, documents, notices and deleted defaults via server RPC
+      const overview = await apiCall<{
+        students: any[];
+        documents: any[];
+        notices: any[];
+        deletedDefaults: string[];
+      }>("getAdminDocumentsOverview");
 
-      if (studentsErr) throw studentsErr;
-
-      // Fetch all uploaded student documents
-      const { data: docsData, error: docsErr } = await supabase
-        .from("student_documents")
-        .select("id, student_id, title, document_type, url, storage_path, verification_status, updated_at")
-        .order("updated_at", { ascending: false });
-
-      if (docsErr) throw docsErr;
-
-      // Fetch all active notices to detect custom document requests
-      const { data: noticesData } = await supabase
-        .from("notices")
-        .select("id, title, body, priority, audience")
-        .eq("status", "published");
+      const studentsData = overview.students;
+      const docsData = overview.documents;
+      const noticesData = overview.notices;
+      const deletedDefaults = overview.deletedDefaults || [];
 
       // Build unique list of document types/titles
       const uniqueDocs = new Map<
-        string, 
-        { 
-          title: string; 
-          type: string; 
+        string,
+        {
+          title: string;
+          type: string;
           noticeId?: string;
           noticeDetails?: {
             priority: string;
@@ -296,39 +228,34 @@ export default function AdminDocumentsPage() {
         }
       >();
 
-      // Fetch deleted default documents settings
-      let deletedDefaults: string[] = [];
-      try {
-        deletedDefaults = await getSettingByKey<string[]>('deleted_default_documents', []);
-      } catch (err) {
-        console.warn("Failed to load deleted default documents:", err);
-      }
-
       // Seed with initial default documents
       const INITIAL_TITLES = [
         { title: "Primary Placement Resume", type: "Resume" }
-      ].filter(d => !deletedDefaults.some(deleted => deleted.toLowerCase() === d.title.toLowerCase()));
+      ].filter(d => !deletedDefaults.some((deleted: string) => deleted.toLowerCase() === d.title.toLowerCase()));
       INITIAL_TITLES.forEach(d => uniqueDocs.set(d.title.toLowerCase(), d));
 
       // Append notice requested documents
       if (noticesData) {
         noticesData
-          .filter(n => n.title && n.title.startsWith('[Document Request]'))
-          .forEach(n => {
+          .filter((n: any) => n.title && n.title.startsWith('[Document Request]'))
+          .forEach((n: any) => {
+            const rawBody = n.body || n.content || "";
             const title = n.title.replace('[Document Request] ', '').trim();
             let cat = 'Other';
-            const catMatch = n.body && n.body.match(/^\[Category:\s*([^\]]+)\]/);
+            const catMatch = rawBody.match(/\[Category:\s*([^\]]+)\]/);
             if (catMatch && catMatch[1]) {
               cat = catMatch[1].trim();
             }
-            uniqueDocs.set(title.toLowerCase(), { 
-              title, 
-              type: cat, 
+            const audMatch = rawBody.match(/\[Audience:\s*([^\]]+)\]/);
+            const prioMatch = rawBody.match(/\[Priority:\s*([^\]]+)\]/);
+            uniqueDocs.set(title.toLowerCase(), {
+              title,
+              type: cat,
               noticeId: n.id,
               noticeDetails: {
-                priority: n.priority || "normal",
-                audience: n.audience || "All Batches | All Groups",
-                body: n.body || ""
+                priority: n.priority || (prioMatch?.[1]?.trim() || "normal"),
+                audience: n.audience || (audMatch?.[1]?.trim() || "All Batches | All Groups"),
+                body: rawBody
               }
             });
           });
@@ -425,15 +352,7 @@ export default function AdminDocumentsPage() {
 
   const handleUpdateStatus = async (submissionId: string, newStatus: "Completed" | "Rejected") => {
     try {
-      const { error } = await supabase
-        .from("student_documents")
-        .update({
-          verification_status: newStatus,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", submissionId);
-
-      if (error) throw error;
+      await apiCall("updateStudentDocumentVerification", submissionId, newStatus);
 
       toast.success(`Document ${newStatus === "Completed" ? "approved" : "rejected"} successfully.`);
       await fetchAllDocs();
@@ -743,25 +662,7 @@ export default function AdminDocumentsPage() {
         <BroadcastModal
           onClose={() => setIsBroadcastModalOpen(false)}
           onBroadcast={async (data) => {
-            const priorityMap = {
-              Urgent: "high",
-              Informational: "normal",
-              Reminder: "low"
-            };
-
-            const { error } = await supabase
-              .from("notices")
-              .insert([{
-                title: `[Document Request] ${data.title.trim()}`,
-                body: `[Category: ${data.category}] ${data.description.trim()}`,
-                audience: `${data.batch} | ${data.group}`,
-                priority: priorityMap[data.priority],
-                status: "published",
-                pinned: true,
-                publish_at: new Date().toISOString()
-              }]);
-
-            if (error) throw error;
+            await apiCall("adminBroadcastDocumentRequest", data);
 
             toast.success("Document upload notice broadcasted successfully!");
             setIsBroadcastModalOpen(false);
@@ -788,24 +689,11 @@ export default function AdminDocumentsPage() {
             setEditingNoticeId(null);
           }}
           onUpdate={async (data) => {
-            const priorityMap = {
-              Urgent: "high",
-              Informational: "normal",
-              Reminder: "low"
-            };
-
-            const { error } = await supabase
-              .from("notices")
-              .update({
-                title: `[Document Request] ${data.title.trim()}`,
-                body: `[Category: ${data.category}] ${data.description.trim()}`,
-                audience: `${data.batch} | ${data.group}`,
-                priority: priorityMap[data.priority],
-                publish_at: new Date().toISOString()
-              })
-              .eq("id", editingNoticeId);
-
-            if (error) throw error;
+            if (!editingNoticeId) return;
+            await apiCall("adminUpdateDocumentRequest", {
+              noticeId: editingNoticeId,
+              input: data,
+            });
 
             toast.success("Document request updated successfully!");
             setIsEditModalOpen(false);

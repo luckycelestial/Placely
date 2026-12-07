@@ -2,24 +2,22 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { LuSearch, LuFilter, LuChevronDown } from "react-icons/lu";
-import { db } from "@/services/database";
-import { cn } from "@/lib/utils";
+import { db, apiCallProtected } from "@/shared/api-client";
+import { cn } from "@/shared/utils";
 import { toast } from "sonner";
-import { Sk } from "@/components/ui/skeleton";
-import { getActiveStudentId, isValidUuid } from "@/lib/dev-config";
-
-import { type Drive, type DriveFilters, type StudentInfo, type StudentProfileRecord, type StudentAcademicRecord, resolveDriveState } from "./types";
-import { DriveCard } from "./drive-card";
-import { DriveDetailModal } from "./drive-detail-modal";
-import { FilterDrawer } from "./filter-drawer";
+import { Sk } from "@/shared/components/ui/skeleton";
+import { getActiveStudentId, isValidUuid } from "@/modules/auth";
+import {
+  type Drive,
+  type DriveFilters,
+  type StudentInfo,
+  type StudentProfileRecord,
+  evaluateStudentEligibility,
+  resolveDriveState,
+} from "@/modules/eligibility";
+import { DriveCard, DriveDetailModal, FilterDrawer } from "@/modules/placements";
 
 // ---------- Constants ----------
-const DUMMY_STUDENT: StudentInfo = {
-  branch: "CSE",
-  cgpa: 8.2,
-  backlogs: 0,
-  history_of_arrears: false,
-};
 
 const DEFAULT_FILTERS: DriveFilters = {
   eligibility: "All",
@@ -82,11 +80,11 @@ export default function JobDrivesPage() {
       } catch { /* ignore parse errors */ }
       setIsPlacementLocked(locked);
 
-      const cgpaVal = profile?.cgpa ?? DUMMY_STUDENT.cgpa;
-      const backlogsVal = profile?.active_arrears ?? DUMMY_STUDENT.backlogs;
-      const historyVal = profile?.history_of_backlogs ?? DUMMY_STUDENT.history_of_arrears;
+      const cgpaVal = profile?.cgpa ?? 0;
+      const backlogsVal = profile?.active_arrears ?? 0;
+      const historyVal = profile?.history_of_backlogs ?? false;
       const studentInfo: StudentInfo = {
-        branch: profile?.department || DUMMY_STUDENT.branch,
+        branch: profile?.department || "",
         cgpa: parseFloat(String(cgpaVal)),
         backlogs: Number(backlogsVal),
         history_of_arrears: Boolean(historyVal),
@@ -97,19 +95,19 @@ export default function JobDrivesPage() {
 
       const processedDrives = (data || []).map((drive: Record<string, unknown>) => {
         const rules = (drive.eligibility_rules as Record<string, unknown>) || {};
-        const ineligibleReasons: string[] = [];
-        const branches = rules.branches as string[] | undefined;
-        if (branches && branches.length > 0 && !branches.includes(studentInfo.branch))
-          ineligibleReasons.push(`Not open to ${studentInfo.branch} branch`);
-        const minCgpa = rules.min_cgpa as number | undefined;
-        if (minCgpa && studentInfo.cgpa < minCgpa)
-          ineligibleReasons.push(`CGPA too low (Requires ${minCgpa}+)`);
-        const backlogsAllowed = rules.backlogs_allowed as number | undefined;
-        if (backlogsAllowed !== undefined && studentInfo.backlogs > backlogsAllowed)
-          ineligibleReasons.push(`Too many backlogs (Max ${backlogsAllowed})`);
-        if (rules.history_of_arrears === false && studentInfo.history_of_arrears === true)
-          ineligibleReasons.push("Drive requires no history of arrears");
-        return { ...drive, isEligible: ineligibleReasons.length === 0, ineligibleReasons } as unknown as Drive;
+        const evalResult = evaluateStudentEligibility(
+          {
+            id: studentInfo.id,
+            register_number: studentInfo.registerNumber,
+            branch: studentInfo.branch,
+            cgpa: studentInfo.cgpa,
+            backlogs: studentInfo.backlogs,
+            history_of_arrears: studentInfo.history_of_arrears,
+            isPlacementLocked: studentInfo.isPlacementLocked,
+          },
+          rules
+        );
+        return { ...drive, isEligible: evalResult.isEligible, ineligibleReasons: evalResult.reasons } as unknown as Drive;
       });
 
       setDrives(processedDrives);
@@ -128,11 +126,11 @@ export default function JobDrivesPage() {
 
   // ---------- Derived student info ----------
   const getStudentInfo = useCallback((): StudentInfo => {
-    const cgpaVal = studentProfile?.cgpa ?? DUMMY_STUDENT.cgpa;
-    const backlogsVal = studentProfile?.active_arrears ?? DUMMY_STUDENT.backlogs;
-    const historyVal = studentProfile?.history_of_backlogs ?? DUMMY_STUDENT.history_of_arrears;
+    const cgpaVal = studentProfile?.cgpa ?? 0;
+    const backlogsVal = studentProfile?.active_arrears ?? 0;
+    const historyVal = studentProfile?.history_of_backlogs ?? false;
     return {
-      branch: studentProfile?.department || DUMMY_STUDENT.branch,
+      branch: studentProfile?.department || "",
       cgpa: parseFloat(String(cgpaVal)),
       backlogs: Number(backlogsVal),
       history_of_arrears: Boolean(historyVal),
@@ -157,18 +155,7 @@ export default function JobDrivesPage() {
         throw new Error("Bot security check required before applying.");
       }
 
-      // Verify token with server
-      const verifyRes = await fetch("/api/turnstile/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: turnstileToken, action: "job_apply" })
-      });
-      const verifyJson = await verifyRes.json();
-      if (!verifyRes.ok || !verifyJson.ok) {
-        throw new Error(verifyJson.error || "Security verification failed");
-      }
-
-      await db.applyToDrive(activeStudentId, driveId);
+      await apiCallProtected("applyToDrive", turnstileToken, activeStudentId, driveId);
       setAppliedDriveIds((prev) => new Set([...prev, driveId]));
       toast.success("Application submitted successfully!");
       setSelectedDrive(null);

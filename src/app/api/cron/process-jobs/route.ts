@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runJobProcessingCycle, enqueueJob } from "@/server/services/queue";
+import { runJobProcessingCycle } from "@/infrastructure/queue";
 
 export async function POST(req: Request) {
   try {
@@ -7,16 +7,12 @@ export async function POST(req: Request) {
     const secretKey = process.env.QUEUE_SECRET_KEY;
 
     if (!secretKey) {
-      if (process.env.NODE_ENV === "production") {
-        console.error("[Cron Auth] Critical: QUEUE_SECRET_KEY is not configured.");
-        return NextResponse.json({ ok: false, error: "Server authentication misconfigured." }, { status: 500 });
-      }
+      console.error("[Cron Auth] Critical: QUEUE_SECRET_KEY is not configured.");
+      return NextResponse.json({ ok: false, error: "Server authentication misconfigured." }, { status: 500 });
     }
 
-    const effectiveKey = secretKey || "placely-queue-dev-secret";
-
     // Strict authentication check: Header must be present and match Bearer secret
-    if (!authHeader || authHeader !== `Bearer ${effectiveKey}`) {
+    if (!authHeader || authHeader !== `Bearer ${secretKey}`) {
       return NextResponse.json({ ok: false, error: "Unauthorized: Missing or invalid secret key" }, { status: 401 });
     }
 

@@ -2,21 +2,21 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { LuLayers, LuLoader } from "react-icons/lu";
-import { db } from "@/services/database";
-import { 
-  getSettingByKey, 
-  updateSettingByKey, 
-  DEFAULT_CUSTOM_GROUPS, 
+import { db } from "@/shared/api-client";
+import {
+  getSettingByKey,
+  updateSettingByKey,
+  DEFAULT_CUSTOM_GROUPS,
   type CustomGroup,
-  getSystemSettings
-} from "@/services/settings";
+  getSystemSettings,
+  GroupHeader,
+  GroupTable,
+  type GroupStudent,
+  GroupConfigDrawer,
+  CreateGroupModal,
+} from "@/modules/administration";
 import { toast } from "sonner";
-import { exportToExcel, exportToPDF } from "@/lib/export-utils";
-
-import { GroupHeader } from "./components/GroupHeader";
-import { GroupTable, type GroupStudent } from "./components/GroupTable";
-import { GroupConfigDrawer } from "./components/GroupConfigDrawer";
-import { CreateGroupModal } from "./components/CreateGroupModal";
+import { exportToExcel, exportToPDF } from "@/shared/utils/export-utils";
 
 export default function AdminGroupsPage() {
   const [customGroups, setCustomGroups] = useState<CustomGroup[]>([]);
