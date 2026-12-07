@@ -147,15 +147,8 @@ export async function getStudentAppliedDriveIds(studentId: string): Promise<stri
   if (error) throw error;
   return (data || []).map((a: { drive_id: string }) => a.drive_id);
 }
-export function resolveStatusFromStage(stageId: string): string {
-  const id = stageId.toLowerCase();
-  if (id === 'applied') return 'Applied';
-  if (id === 'shortlisted') return 'Shortlisted';
-  if (id.includes('reject')) return 'Rejected';
-  if (id.includes('offer') || id.includes('select') || id.includes('accept')) return 'Offered';
-  if (id.includes('join') || id.includes('place')) return 'Joined';
-  return 'In Review';
-}
+export { resolveCanonicalStatus as resolveStatusFromStage } from '@/lib/state-engine/stage-resolver';
+import { resolveCanonicalStatus as resolveStatusFromStage } from '@/lib/state-engine/stage-resolver';
 
 async function autoCreateOfferAndPlaceStudent(studentId: string, driveId: string) {
   try {

@@ -141,161 +141,48 @@ export async function getStudentAppliedDriveIds(studentId: string): Promise<stri
   if (error) throw error;
   return (data || []).map((a: { drive_id: string }) => a.drive_id);
 }
-export function resolveStatusFromStage(stageId: string): string {
-  const id = stageId.toLowerCase();
-  if (id === 'applied') return 'Applied';
-  if (id === 'shortlisted') return 'Shortlisted';
-  if (id.includes('reject')) return 'Rejected';
-  if (id.includes('offer') || id.includes('select') || id.includes('accept')) return 'Offered';
-  if (id.includes('join') || id.includes('place')) return 'Joined';
-  return 'In Review';
+
+export { resolveCanonicalStatus as resolveStatusFromStage } from '@/lib/state-engine/stage-resolver';
+export {
+  transitionApplication,
+  bulkTransitionApplications,
+  recalculateStudentPlacementStatus,
+  safeRemoveDriveStage,
+} from './state-engine/transition-engine';
+
+import {
+  transitionApplication as transitionApp,
+  bulkTransitionApplications as bulkTransitionApps,
+  safeRemoveDriveStage as safeRemoveStage,
+  recalculateStudentPlacementStatus as recalcStudentStatus,
+} from './state-engine/transition-engine';
+
+export async function updateApplicationStage(id: string, stageId: string, actorId?: string, force?: boolean) {
+  return transitionApp({
+    applicationId: id,
+    targetStageId: stageId,
+    actorId,
+    force,
+    source: 'manual',
+  });
 }
 
-async function autoCreateOfferAndPlaceStudent(studentId: string, driveId: string) {
-  try {
-    // 1. Get drive details
-    const { data: drive, error: driveErr } = await supabase
-      .from('job_drives')
-      .select('company_id, role_title, package_ctc')
-      .eq('id', driveId)
-      .maybeSingle();
-    
-    if (driveErr || !drive) {
-      console.error('Failed to get drive details for auto-offer:', driveErr);
-      return;
-    }
-
-    // 2. Check if an offer already exists
-    const { data: existing, error: existErr } = await supabase
-      .from('offers')
-      .select('id')
-      .eq('student_id', studentId)
-      .eq('drive_id', driveId)
-      .maybeSingle();
-
-    if (existErr) {
-      console.error('Failed to check existing offer:', existErr);
-    }
-
-    if (!existing) {
-      // 3. Create offer
-      const { error: insertErr } = await supabase
-        .from('offers')
-        .insert([{
-          student_id: studentId,
-          drive_id: driveId,
-          company_id: drive.company_id,
-          role_title: drive.role_title,
-          package_ctc: drive.package_ctc,
-          offer_status: 'offered',
-          acceptance_status: 'pending',
-          verification_status: 'verified'
-        }]);
-      if (insertErr) {
-        console.error('Failed to auto-create offer:', insertErr);
-      }
-    }
-
-    // 4. Update student placement status to 'placed'
-    const { error: studentErr } = await supabase
-      .from('students')
-      .update({ placement_status: 'placed', updated_at: new Date().toISOString() })
-      .eq('id', studentId);
-    
-    if (studentErr) {
-      console.error('Failed to update student placement status to placed:', studentErr);
-    }
-
-    // 5. Assign placement lock
-    await assignPlacementLockIfEnabled(studentId);
-  } catch (err) {
-    console.error('Error in autoCreateOfferAndPlaceStudent:', err);
-  }
-}
-
-export async function updateApplicationStage(id: string, stageId: string) {
-  const status = resolveStatusFromStage(stageId);
-  const { error } = await supabase
-    .from('applications')
-    .update({ 
-      current_stage: stageId,
-      status: status 
-    })
-    .eq('id', id);
-  if (error) throw error;
-
-  // Auto-assign Offer & Placement Lock when moved to Offered or Joined stage
-  if (status === 'Offered' || status === 'Joined') {
-    const { data: app } = await supabase
-      .from('applications')
-      .select('student_id, drive_id')
-      .eq('id', id)
-      .maybeSingle();
-    if (app?.student_id && app?.drive_id) {
-      await autoCreateOfferAndPlaceStudent(app.student_id, app.drive_id);
-    }
-  }
-
-  // Enqueue background notification to student
-  enqueueJob("SEND_APPLICATION_NOTIFICATION", {
-    applicationIds: [id],
-    stageName: stageId,
-    status,
-  }).catch((err) => console.warn("[Queue] Application notification enqueue error:", err));
-
-  return { success: true };
-}
-
-export async function bulkUpdateApplicationStage(ids: string[], stageId: string) {
-  const status = resolveStatusFromStage(stageId);
-  const { error } = await supabase
-    .from('applications')
-    .update({ 
-      current_stage: stageId,
-      status: status 
-    })
-    .in('id', ids);
-  if (error) throw error;
-
-  // Auto-assign Offer & Placement Lock when moved to Offered or Joined stage
-  if (status === 'Offered' || status === 'Joined') {
-    const { data: apps } = await supabase
-      .from('applications')
-      .select('student_id, drive_id')
-      .in('id', ids);
-    if (apps && apps.length > 0) {
-      await Promise.all(apps.map(async (app: { student_id: string | null; drive_id: string | null }) => {
-        if (app.student_id && app.drive_id) {
-          await autoCreateOfferAndPlaceStudent(app.student_id, app.drive_id);
-        }
-      }));
-    }
-  }
-
-  // Enqueue background batch notifications
-  if (ids.length > 0) {
-    enqueueJob("SEND_APPLICATION_NOTIFICATION", {
-      applicationIds: ids,
-      stageName: stageId,
-      status,
-    }).catch((err) => console.warn("[Queue] Bulk application notification enqueue error:", err));
-  }
-
-  return { success: true };
+export async function bulkUpdateApplicationStage(ids: string[], stageId: string, actorId?: string, force?: boolean) {
+  return bulkTransitionApps({
+    applicationIds: ids,
+    targetStageId: stageId,
+    actorId,
+    force,
+    source: 'bulk',
+  });
 }
 
 export async function resetApplicationsStage(driveId: string, oldStageId: string, newStageId: string = 'applied') {
-  const status = resolveStatusFromStage(newStageId);
-  const { error } = await supabase
-    .from('applications')
-    .update({ 
-      current_stage: newStageId,
-      status: status 
-    })
-    .eq('drive_id', driveId)
-    .eq('current_stage', oldStageId);
-  if (error) throw error;
-  return { success: true };
+  return safeRemoveStage({
+    driveId,
+    stageIdToRemove: oldStageId,
+    replacementStageId: newStageId,
+  });
 }
 
 export async function getOffers() {
@@ -564,14 +451,8 @@ export async function acceptOffer(
     .eq('id', applicationId);
   if (appError) throw appError;
 
-  // Update student placement status to placed
-  await supabase
-    .from('students')
-    .update({ placement_status: 'placed', updated_at: new Date().toISOString() })
-    .eq('id', studentId);
-
-  // Apply placement lock if policy is enabled
-  await assignPlacementLockIfEnabled(studentId);
+  // Update student placement status accurately based on verified accepted offers
+  await recalcStudentStatus(studentId);
 
   return { success: true, offerId };
 }

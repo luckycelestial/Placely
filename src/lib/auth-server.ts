@@ -9,6 +9,9 @@ export interface AuthenticatedUser {
 }
 
 const ALLOWED_DEV_ADMIN_EMAILS = new Set([
+  "admin@placement.edu",
+  "officer@placement.edu",
+  "admin@placely.edu",
   "admin@placely.test",
   "admin@placely.com",
   "superadmin@placely.com",

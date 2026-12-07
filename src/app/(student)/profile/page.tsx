@@ -3,7 +3,7 @@
 import { Sk } from "@/components/ui/skeleton";
 import { useState, useEffect, useRef } from "react";
 import { db } from "@/services/database";
-import { DEV_STUDENT_ID, isValidUuid } from "@/lib/dev-config";
+import { getActiveStudentId, isValidUuid } from "@/lib/dev-config";
 import { getSystemSettings, getSettingByKey, DEFAULT_CUSTOM_GROUPS, type CustomGroup } from "@/services/settings";
 import { toast } from "sonner";
 import { ProfileHeaderCard } from "./components/ProfileHeaderCard";
@@ -62,13 +62,14 @@ export default function ProfilePage() {
 
   useEffect(() => {
     async function loadProfileAndSettings() {
-      if (!DEV_STUDENT_ID || !isValidUuid(DEV_STUDENT_ID)) {
+      const studentId = getActiveStudentId();
+      if (!studentId || !isValidUuid(studentId)) {
         setLoading(false);
         return;
       }
       try {
         const [profileData, settingsData, customGroupsData] = await Promise.all([
-          db.getStudentProfile(DEV_STUDENT_ID),
+          db.getStudentProfile(studentId),
           getSystemSettings(),
           getSettingByKey<CustomGroup[]>("custom_groups", DEFAULT_CUSTOM_GROUPS),
         ]);
@@ -132,7 +133,8 @@ export default function ProfilePage() {
   const handleSaveTop = async () => {
     setIsSavingTop(true);
     try {
-      await db.updateStudentProfile(DEV_STUDENT_ID, {
+      const activeId = getActiveStudentId();
+      await db.updateStudentProfile(activeId, {
         address: currentAddress || null,
         permanent_address: permAddress || null,
         city: city || null,
@@ -173,7 +175,8 @@ export default function ProfilePage() {
       .filter(Boolean);
 
     try {
-      await db.updateStudentProfile(DEV_STUDENT_ID, {
+      const activeId = getActiveStudentId();
+      await db.updateStudentProfile(activeId, {
         placement_interest: placementInterest,
         preferred_roles: rolesArray,
         preferred_locations: locationsArray,
@@ -221,7 +224,8 @@ export default function ProfilePage() {
   const handleSaveLinks = async () => {
     setIsSavingLinks(true);
     try {
-      await db.updateStudentProfile(DEV_STUDENT_ID, {
+      const activeId = getActiveStudentId();
+      await db.updateStudentProfile(activeId, {
         github_url: githubUrl || null,
         linkedin_url: linkedinUrl || null,
         portfolio_url: portfolioUrl || null,

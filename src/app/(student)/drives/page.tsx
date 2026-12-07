@@ -6,7 +6,7 @@ import { db } from "@/services/database";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Sk } from "@/components/ui/skeleton";
-import { DEV_STUDENT_ID, isValidUuid } from "@/lib/dev-config";
+import { getActiveStudentId, isValidUuid } from "@/lib/dev-config";
 
 import { type Drive, type DriveFilters, type StudentInfo, type StudentProfileRecord, type StudentAcademicRecord, resolveDriveState } from "./types";
 import { DriveCard } from "./drive-card";
@@ -14,7 +14,6 @@ import { DriveDetailModal } from "./drive-detail-modal";
 import { FilterDrawer } from "./filter-drawer";
 
 // ---------- Constants ----------
-const STUDENT_ID = DEV_STUDENT_ID;
 const DUMMY_STUDENT: StudentInfo = {
   branch: "CSE",
   cgpa: 8.2,
@@ -62,7 +61,7 @@ export default function JobDrivesPage() {
   // ---------- Data loading ----------
   const loadDrives = useCallback(async () => {
     try {
-      const studentId = DEV_STUDENT_ID;
+      const studentId = getActiveStudentId();
       const [data, appliedIds, profile] = await Promise.all([
         db.getDrives(),
         studentId && isValidUuid(studentId) ? db.getStudentAppliedDriveIds(studentId) : Promise.resolve([]),
@@ -93,7 +92,7 @@ export default function JobDrivesPage() {
         history_of_arrears: Boolean(historyVal),
         isPlacementLocked: locked,
         registerNumber: profile?.register_number || '',
-        id: STUDENT_ID,
+        id: studentId,
       };
 
       const processedDrives = (data || []).map((drive: Record<string, unknown>) => {
@@ -143,7 +142,7 @@ export default function JobDrivesPage() {
 
   // ---------- Apply to drive ----------
   const handleApply = async (driveId: string, turnstileToken?: string) => {
-    const activeStudentId = (typeof window !== 'undefined' && localStorage.getItem('active_student_id')) || STUDENT_ID;
+    const activeStudentId = getActiveStudentId();
     const drive = drives.find(d => d.id === driveId);
     const bypassList = drive?.eligibility_rules?.bypass_placement_lock_students || [];
     const isBypassed = bypassList.includes(studentProfile?.register_number || '') || (activeStudentId && bypassList.includes(activeStudentId));

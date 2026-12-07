@@ -7,6 +7,16 @@ export function isValidUuid(id: string | null | undefined): boolean {
 
 export let DEV_STUDENT_ID = "";
 
+export function getActiveStudentId(): string {
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('active_student_id');
+    if (saved && isValidUuid(saved)) {
+      return saved.trim();
+    }
+  }
+  return DEV_STUDENT_ID;
+}
+
 if (typeof window !== 'undefined') {
   const saved = localStorage.getItem('active_student_id');
   if (saved && isValidUuid(saved)) {

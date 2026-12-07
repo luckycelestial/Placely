@@ -14,7 +14,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { db } from "@/services/database";
-import { DEV_STUDENT_ID, isValidUuid } from "@/lib/dev-config";
+import { getActiveStudentId, isValidUuid } from "@/lib/dev-config";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
 import { DesignToggle } from "./design-toggle";
@@ -52,12 +52,13 @@ export function Header() {
 
   useEffect(() => {
     async function loadProfile() {
-      if (!DEV_STUDENT_ID || !isValidUuid(DEV_STUDENT_ID)) {
+      const studentId = getActiveStudentId();
+      if (!studentId || !isValidUuid(studentId)) {
         setStudent(null);
         return;
       }
       try {
-        const data = await db.getStudentProfile(DEV_STUDENT_ID);
+        const data = await db.getStudentProfile(studentId);
         setStudent(data as HeaderStudentProfile);
       } catch (error) {
         console.error("Error loading header profile:", error);

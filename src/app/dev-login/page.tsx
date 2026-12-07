@@ -21,7 +21,7 @@ const DEV_OPTIONS: DevRoleOption[] = [
     title: "Placement Director / Super Admin",
     subtitle: "Full access to admin dashboard, drives management, notices, ATS, reports, & settings",
     role: "admin",
-    email: "admin@placely.edu",
+    email: "admin@placement.edu",
     badge: "Admin Access",
     badgeColor: "bg-purple-500/20 text-purple-300 border-purple-500/30",
   },
@@ -67,7 +67,7 @@ export default function DevLoginPage() {
 
   const handleSelect = (option: DevRoleOption) => {
     if (option.role === "admin") {
-      localStorage.setItem("active_admin_email", option.email || "admin@placely.edu");
+      localStorage.setItem("active_admin_email", option.email || "admin@placement.edu");
       localStorage.removeItem("active_student_id");
       router.push("/admin/dashboard");
     } else if (option.role === "student" && option.studentId) {

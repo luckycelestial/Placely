@@ -19,7 +19,7 @@ import {
 } from "react-icons/lu";
 import { cn, isStudentInAudience } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
-import { DEV_STUDENT_ID, isValidUuid } from "@/lib/dev-config";
+import { DEV_STUDENT_ID, getActiveStudentId, isValidUuid } from "@/lib/dev-config";
 import { toast } from "sonner";
 import { getSystemSettings, getSettingByKey } from "@/services/settings";
 import { getYearFromBatch, getBatchRangeFromYear, getRomanYear } from "@/lib/batch-utils";
@@ -109,7 +109,8 @@ export default function DocumentsCenterPage() {
   };
 
   const fetchDocs = async () => {
-    if (!DEV_STUDENT_ID || !isValidUuid(DEV_STUDENT_ID)) {
+    const activeStudentId = getActiveStudentId();
+    if (!activeStudentId || !isValidUuid(activeStudentId)) {
       setLoading(false);
       return;
     }
@@ -126,7 +127,7 @@ export default function DocumentsCenterPage() {
           student_profiles (specializations),
           student_preferences (work_mode_preference)
         `)
-        .eq('id', DEV_STUDENT_ID)
+        .eq('id', activeStudentId)
         .maybeSingle();
 
       if (studentErr) {
@@ -136,7 +137,7 @@ export default function DocumentsCenterPage() {
       const { data: existingDocs, error } = await supabase
         .from('student_documents')
         .select('*')
-        .eq('student_id', DEV_STUDENT_ID);
+        .eq('student_id', activeStudentId);
 
       if (error) throw error;
 
@@ -198,7 +199,7 @@ export default function DocumentsCenterPage() {
         const initialDocs = INITIAL_DOCUMENTS
           .filter(d => !deletedDefaults.some(deleted => deleted.toLowerCase() === d.title.toLowerCase()))
           .map(doc => ({
-            student_id: DEV_STUDENT_ID,
+            student_id: activeStudentId,
             title: doc.title,
             document_type: doc.type,
             url: doc.reference,
@@ -388,16 +389,17 @@ export default function DocumentsCenterPage() {
     }
 
     try {
+      const activeId = getActiveStudentId() || DEV_STUDENT_ID;
       const { error } = await supabase
         .from('student_documents')
         .insert([{
-          student_id: DEV_STUDENT_ID,
+          student_id: activeId,
           title: title.trim(),
           document_type: type,
           url: finalUrl,
           storage_path: finalStoragePath,
           is_required: isRequired,
-          verification_status: "Completed"
+          verification_status: "pending"
         }]);
 
       if (error) throw error;
@@ -407,7 +409,7 @@ export default function DocumentsCenterPage() {
         await supabase
           .from("student_profiles")
           .update({ resume_url: finalUrl })
-          .eq("student_id", DEV_STUDENT_ID);
+          .eq("student_id", activeId);
       }
 
       toast.success(uploadMode === "file" ? "File uploaded to Cloudflare R2 successfully!" : "Document link added successfully.");
@@ -495,16 +497,17 @@ export default function DocumentsCenterPage() {
 
     try {
       if (isVirtual) {
+        const activeId = getActiveStudentId() || DEV_STUDENT_ID;
         const { error: err } = await supabase
           .from('student_documents')
           .insert([{
-            student_id: DEV_STUDENT_ID,
+            student_id: activeId,
             title: title.trim(),
             document_type: type,
             url: finalUrl,
             storage_path: finalStoragePath,
             is_required: isRequired,
-            verification_status: "Completed"
+            verification_status: "pending"
           }]);
         if (err) throw err;
       } else {
@@ -516,7 +519,7 @@ export default function DocumentsCenterPage() {
             url: finalUrl,
             storage_path: finalStoragePath,
             is_required: isRequired,
-            verification_status: "Completed",
+            verification_status: "pending",
             updated_at: new Date().toISOString()
           })
           .eq('id', selectedDoc.id);
@@ -525,10 +528,11 @@ export default function DocumentsCenterPage() {
 
       // Sync primary resume to student profile
       if (type === "Resume") {
+        const activeStudentId = getActiveStudentId();
         await supabase
           .from("student_profiles")
           .update({ resume_url: finalUrl })
-          .eq("student_id", DEV_STUDENT_ID);
+          .eq("student_id", activeStudentId);
       }
 
       toast.success("Document updated successfully.");

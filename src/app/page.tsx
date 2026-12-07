@@ -84,6 +84,11 @@ export default function TenantEntryPage() {
   };
 
   const verifyBotProtection = async (action: string) => {
+    // In local development environment, bypass turnstile verification for quick dev logins
+    if (showDemo && !turnstileToken) {
+      return true;
+    }
+
     if (!turnstileToken) {
       toast.error("Please complete the Cloudflare security verification.");
       return false;

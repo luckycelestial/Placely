@@ -225,6 +225,7 @@ model Application {
 
   timeline ApplicationTimeline[]
   results  DriveRoundResult[]
+  offers   Offer[]
 
   @@unique([studentId, driveId])
   @@index([studentId])
@@ -238,7 +239,12 @@ model ApplicationTimeline {
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   stageName     String      @map("stage_name")
   stageOrder    Int?        @map("stage_order")
+  fromStage     String?     @map("from_stage")
+  toStage       String?     @map("to_stage")
+  fromStatus    String?     @map("from_status")
+  toStatus      String?     @map("to_status")
   eventType     String?     @map("event_type")
+  actorId       String?     @map("actor_id") @db.Uuid
   notes         String?
   eventAt       DateTime    @default(now()) @map("event_at")
   createdAt     DateTime    @default(now()) @map("created_at")
@@ -248,26 +254,30 @@ model ApplicationTimeline {
 }
 
 model Offer {
-  id                 String    @id @default(uuid()) @db.Uuid
-  studentId          String?   @map("student_id") @db.Uuid
-  student            Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
-  driveId            String?   @map("drive_id") @db.Uuid
-  drive              JobDrive? @relation(fields: [driveId], references: [id])
-  companyId          String    @map("company_id") @db.Uuid
-  company            Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  roleTitle          String    @map("role_title")
-  packageCtc         Decimal   @map("package_ctc") @db.Decimal(6, 2)
-  offerStatus        String    @default("issued") @map("offer_status")
-  acceptanceStatus   String    @default("pending") @map("acceptance_status")
-  joiningStatus      String    @default("pending") @map("joining_status")
-  joinedAt           DateTime? @map("joined_at")
+  id                 String       @id @default(uuid()) @db.Uuid
+  studentId          String?      @map("student_id") @db.Uuid
+  student            Student?     @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  driveId            String?      @map("drive_id") @db.Uuid
+  drive              JobDrive?    @relation(fields: [driveId], references: [id])
+  applicationId      String?      @map("application_id") @db.Uuid
+  application        Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  companyId          String       @map("company_id") @db.Uuid
+  company            Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  roleTitle          String       @map("role_title")
+  packageCtc         Decimal      @map("package_ctc") @db.Decimal(6, 2)
+  offerStatus        String       @default("issued") @map("offer_status")
+  acceptanceStatus   String       @default("pending") @map("acceptance_status")
+  joiningStatus      String       @default("pending") @map("joining_status")
+  joinedAt           DateTime?    @map("joined_at")
   remarks            String?
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-  deletedAt          DateTime? @map("deleted_at")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+  deletedAt          DateTime?    @map("deleted_at")
 
+  @@unique([studentId, driveId])
   @@index([studentId])
   @@index([driveId])
+  @@index([applicationId])
   @@index([companyId])
   @@map("offers")
 }

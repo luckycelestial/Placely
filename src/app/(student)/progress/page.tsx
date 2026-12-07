@@ -9,7 +9,7 @@ import {
 } from "react-icons/lu";
 import { cn } from "@/lib/utils";
 import { db } from "@/services/database";
-import { DEV_STUDENT_ID, isValidUuid } from "@/lib/dev-config";
+import { DEV_STUDENT_ID, getActiveStudentId, isValidUuid } from "@/lib/dev-config";
 import { toast } from "sonner";
 import { ApplicationProgress, DateModalData, TimelineEvent } from "./types";
 import { PlacementStreamsTab } from "./components/PlacementStreamsTab";
@@ -170,13 +170,13 @@ export default function ProgressPage() {
   }
 
   const loadAllProgress = useCallback(async () => {
-    if (!DEV_STUDENT_ID || !isValidUuid(DEV_STUDENT_ID)) {
+    const studentId = getActiveStudentId();
+    if (!studentId || !isValidUuid(studentId)) {
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
-      const studentId = DEV_STUDENT_ID;
       const [data, offersData, statsData, profileResult, projectsResult] = await Promise.all([
         db.getStudentApplications(studentId),
         db.getStudentOffers(studentId),
@@ -313,7 +313,7 @@ export default function ProgressPage() {
 
   const executeAcceptOffer = async (app: any) => {
     try {
-      const studentId = DEV_STUDENT_ID;
+      const studentId = getActiveStudentId();
       const companyId = app.offer?.companyId || "";
       const driveId = app.driveId;
       const roleTitle = app.role;
@@ -355,7 +355,7 @@ export default function ProgressPage() {
   const handleSelectJoiningDate = async (selectedDate: string) => {
     if (!dateModalData) return;
     try {
-      const studentId = DEV_STUDENT_ID;
+      const studentId = getActiveStudentId();
       await db.setOfferJoiningDate(
         studentId,
         dateModalData.driveId,
@@ -479,7 +479,8 @@ export default function ProgressPage() {
       const hardVal = hardStats?.count || 0;
 
       const nowStr = new Date().toISOString();
-      await db.updateStudentProfile(DEV_STUDENT_ID, {
+      const activeStudentId = getActiveStudentId();
+      await db.updateStudentProfile(activeStudentId, {
         leetcode_count: totalVal,
         leetcode_last_fetched: nowStr,
       });
@@ -523,8 +524,9 @@ export default function ProgressPage() {
     }
     setIsSavingProject(true);
     try {
+      const activeStudentId = getActiveStudentId();
       const payload = {
-        student_id: DEV_STUDENT_ID,
+        student_id: activeStudentId,
         title: projTitle.trim(),
         description: projDesc.trim() || null,
         technologies: projTech.trim() || null,
@@ -540,7 +542,7 @@ export default function ProgressPage() {
         toast.success("Project added successfully.");
       }
 
-      const updatedProjects = await db.getStudentProjects(DEV_STUDENT_ID);
+      const updatedProjects = await db.getStudentProjects(activeStudentId);
       setProjects(updatedProjects || []);
       setIsProjectModalOpen(false);
     } catch (err: any) {
@@ -670,7 +672,7 @@ export default function ProgressPage() {
           lastFetched={lastFetched}
           isSyncing={isSyncing}
           onSyncLeetcode={handleSyncLeetcode}
-          currentStudentId={DEV_STUDENT_ID}
+          currentStudentId={getActiveStudentId()}
         />
       )}
 

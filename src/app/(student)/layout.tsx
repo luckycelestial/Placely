@@ -4,7 +4,7 @@ import { StudentShell } from "@/components/layout/student-shell";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { DEV_STUDENT_ID } from "@/lib/dev-config";
+import { getActiveStudentId } from "@/lib/dev-config";
 import { LuConstruction } from "react-icons/lu";
 
 const STUDENT_PORTAL_DISABLED = false;
@@ -16,10 +16,13 @@ export default function StudentLayout({
 }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
+  const [activeStudentId, setActiveStudentId] = useState<string>("");
 
   useEffect(() => {
     setMounted(true);
-    if (!DEV_STUDENT_ID) {
+    const id = getActiveStudentId();
+    setActiveStudentId(id);
+    if (!id) {
       router.push("/");
     }
   }, [router]);
@@ -60,7 +63,7 @@ export default function StudentLayout({
     );
   }
 
-  if (!DEV_STUDENT_ID) {
+  if (!activeStudentId && !getActiveStudentId()) {
     return (
       <div className="flex items-center justify-center h-screen bg-background text-muted text-sm font-bold">
         Redirecting to sign in...

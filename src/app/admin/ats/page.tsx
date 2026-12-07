@@ -16,6 +16,7 @@ import {
   DEFAULT_STAGES,
   GLOBAL_META_STAGES,
   getMetaStageId,
+  getCandidateMetaStage,
   resolveStagesForDrive,
 } from "./types";
 import { AtsColumn, type AtsDrive } from "./ats-column";
@@ -303,11 +304,12 @@ function ATSTrackerContent() {
           (d) => `${d.companies?.name} - ${d.role_title}` === `${candidate.company} - ${candidate.role}`
         );
         const driveStages = resolveStagesForDrive(driveObj);
-        const match = driveStages.find((s) => getMetaStageId(s.id) === targetStageId);
+        const match = driveStages.find((s) => getCandidateMetaStage(s.id, driveStages) === targetStageId);
         if (match) resolvedStageId = match.id;
       }
     }
 
+    const previousApplications = applications;
     setApplications((prev) =>
       prev.map((app) => (app.id === id ? { ...app, stage: resolvedStageId } : app))
     );
@@ -317,7 +319,7 @@ function ATSTrackerContent() {
       const msg = error instanceof Error ? error.message : typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: unknown }).message) : 'Unknown error';
       console.error("Failed to update stage:", msg, error);
       toast.error(`Failed to move card: ${msg}`);
-      loadInitialData();
+      setApplications(previousApplications);
     }
   };
 
@@ -339,29 +341,28 @@ function ATSTrackerContent() {
   const handleMoveSelected = async () => {
     if (selectedApps.size === 0) return;
     setLoading(true);
+    const previousApplications = applications;
+    const selectedIds = Array.from(selectedApps);
+
+    setApplications((prev) =>
+      prev.map((app) => (selectedApps.has(app.id) ? { ...app, stage: targetStage } : app))
+    );
+
     try {
-      await Promise.all(
-        Array.from(selectedApps).map(async (id) => {
-          let resolvedStageId = targetStage;
-          if (activeDrive === "All Drives") {
-            const candidate = applications.find((a) => a.id === id);
-            if (candidate) {
-              const driveObj = drives.find(
-                (d) => `${d.companies?.name} - ${d.role_title}` === `${candidate.company} - ${candidate.role}`
-              );
-              const driveStages = resolveStagesForDrive(driveObj);
-              const match = driveStages.find((s) => getMetaStageId(s.id) === targetStage);
-              if (match) resolvedStageId = match.id;
-            }
-          }
-          return db.updateApplicationStage(id, resolvedStageId);
-        })
-      );
+      const res = await db.bulkUpdateApplicationStage(selectedIds, targetStage);
+      if (res && res.failureCount > 0) {
+        toast.warning(`Moved ${res.successCount} candidate(s), ${res.failureCount} failed.`);
+      } else {
+        toast.success(`Successfully moved ${selectedIds.length} candidate(s).`);
+      }
       await loadInitialData();
       setSelectedApps(new Set());
       setShowMoveModal(false);
-    } catch (error) {
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to move selected candidates';
       console.error("Failed to move selected:", error);
+      toast.error(msg);
+      setApplications(previousApplications);
     } finally {
       setLoading(false);
     }
@@ -385,15 +386,20 @@ function ATSTrackerContent() {
   const handleExecuteRemoveStage = async () => {
     if (activeDrive === "All Drives" || !stageToRemove) return;
     const stageId = stageToRemove;
-    const newStages = stages.filter((s) => s.id !== stageId);
-    setStages(newStages);
-    setStageToRemove(null);
+    const remainingStages = stages.filter((s) => s.id !== stageId);
+    const replacementStage = remainingStages[0]?.id || "applied";
+
     try {
-      await db.updateDriveStages(activeDrive, newStages);
-      await db.resetApplicationsStage(activeDrive, stageId);
+      await db.resetApplicationsStage(activeDrive, stageId, replacementStage);
+      await db.updateDriveStages(activeDrive, remainingStages);
+      setStages(remainingStages);
+      setStageToRemove(null);
       await loadInitialData();
-    } catch (err) {
+      toast.success("Stage removed and candidates safely migrated.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to remove stage';
       console.error("Failed to save stage removal:", err);
+      toast.error(msg);
     }
   };
 

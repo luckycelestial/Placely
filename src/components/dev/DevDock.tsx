@@ -20,7 +20,7 @@ const PRESET_PROFILES: DevProfile[] = [
     label: "Admin / Staff",
     role: "admin",
     name: "Placement Director",
-    email: "admin@placely.edu",
+    email: "admin@placement.edu",
     statusBadge: "Admin Portal",
   },
   {
@@ -96,7 +96,7 @@ export function DevDock() {
 
   const handleSwitchProfile = (profile: DevProfile) => {
     if (profile.role === "admin") {
-      localStorage.setItem("active_admin_email", profile.email || "admin@placely.edu");
+      localStorage.setItem("active_admin_email", profile.email || "admin@placement.edu");
       localStorage.removeItem("active_student_id");
       setActiveRole("admin");
       router.push("/admin/dashboard");
