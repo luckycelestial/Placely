@@ -8,17 +8,37 @@ import {
 } from "../repositories/user-repo";
 import type { AuthenticatedUser } from "../types";
 
+export const AUTH_COOKIE_NAME = "placely-access-token";
+
+function extractCookieToken(req: Request, name: string): string | null {
+  const cookieHeader = req.headers.get("cookie");
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const [rawKey, ...rest] = part.trim().split("=");
+    if (rawKey === name) {
+      const value = rest.join("=").trim();
+      return value ? decodeURIComponent(value) : null;
+    }
+  }
+  return null;
+}
+
 /**
- * Extracts and verifies the caller's Supabase Bearer JWT session and resolves
- * their registered role and student profile from public.users / public.students.
+ * Extracts and verifies the caller's Supabase Bearer JWT (from Authorization header
+ * or HttpOnly cookie) and resolves their registered role and student profile from
+ * public.users / public.students.
  */
 export async function getAuthenticatedUser(req: Request): Promise<AuthenticatedUser | null> {
   const authHeader = req.headers.get("authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return null;
+  let token = "";
+
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.substring(7).trim();
+  } else {
+    token = extractCookieToken(req, AUTH_COOKIE_NAME) || "";
   }
 
-  const token = authHeader.substring(7).trim();
   if (!token) {
     return null;
   }

@@ -26,13 +26,18 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        // Resolve user role & student profile securely via server API
+        // Exchange token for an HttpOnly session cookie & resolve role/student profile
         const res = await fetch("/api/auth/session", {
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ access_token: session.access_token }),
         });
         const profile = await res.json();
+
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("placely-auth-token");
+        }
 
         if (!res.ok || !profile.authenticated || profile.role === "guest") {
           setErrorMsg(`Email ${email} is not registered in the system. Please contact your system administrator.`);

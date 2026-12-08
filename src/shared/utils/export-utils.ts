@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { apiCall } from "@/shared/api-client";
 
 async function logExportAction(format: 'excel' | 'pdf', filename: string, rowCount: number) {
@@ -19,75 +18,149 @@ async function logExportAction(format: 'excel' | 'pdf', filename: string, rowCou
   }
 }
 
-export function exportToExcel(data: Record<string, unknown>[], filename: string, sheetName: string = "Sheet1") {
-  const worksheet = XLSX.utils.json_to_sheet(data);
+function sanitizeSheetName(name: string): string {
+  const cleaned = name.replace(/[\\/*?:[\]]/g, " ").trim() || "Sheet1";
+  return cleaned.slice(0, 31);
+}
+
+export async function exportToExcel(
+  data: Record<string, unknown>[],
+  filename: string,
+  sheetName: string = "Sheet1"
+) {
+  const ExcelJS = (await import("exceljs")).default;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Placely";
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet(sanitizeSheetName(sheetName), {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
 
   if (data.length > 0) {
     const headers = Object.keys(data[0]);
 
-    const colWidths = headers.map(key => {
+    const colWidths = headers.map((key) => {
       let maxLen = key.length;
-      data.forEach(row => {
+      for (const row of data) {
         const val = row[key];
         if (val !== undefined && val !== null) {
-          const str = String(val);
-          if (str.length > maxLen) {
-            maxLen = str.length;
+          const len = String(val).length;
+          if (len > maxLen) maxLen = len;
+        }
+      }
+      return Math.min(Math.max(maxLen + 6, 14), 50);
+    });
+
+    worksheet.columns = headers.map((header, i) => ({
+      header,
+      key: header,
+      width: colWidths[i],
+    }));
+
+    // Style header row
+    const headerRow = worksheet.getRow(1);
+    headerRow.height = 28;
+    headerRow.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF1E293B" },
+      };
+      cell.alignment = { vertical: "middle", horizontal: "left" };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FF334155" } },
+        bottom: { style: "medium", color: { argb: "FF0F172A" } },
+        left: { style: "thin", color: { argb: "FF334155" } },
+        right: { style: "thin", color: { argb: "FF334155" } },
+      };
+    });
+
+    // Add & style data rows
+    data.forEach((rowObj, idx) => {
+      const normalizedRow: Record<string, unknown> = {};
+      headers.forEach((header) => {
+        const raw = rowObj[header];
+        const headerLower = header.toLowerCase();
+        if (
+          raw !== undefined &&
+          raw !== null &&
+          raw !== "" &&
+          (headerLower.includes("cgpa") ||
+            headerLower.includes("gpa") ||
+            headerLower.includes("solved") ||
+            headerLower.includes("count") ||
+            headerLower.includes("rank") ||
+            headerLower.includes("hires"))
+        ) {
+          const num = Number(raw);
+          normalizedRow[header] = Number.isNaN(num) ? raw : num;
+        } else {
+          normalizedRow[header] = raw ?? "";
+        }
+      });
+
+      const excelRow = worksheet.addRow(normalizedRow);
+      excelRow.height = 22;
+      const isEven = idx % 2 === 1;
+
+      excelRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        const headerLower = headers[colNumber - 1].toLowerCase();
+        cell.font = { size: 10.5, color: { argb: "FF0F172A" } };
+        cell.alignment = { vertical: "middle", horizontal: "left" };
+        if (isEven) {
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FFF8FAFC" },
+          };
+        }
+        cell.border = {
+          top: { style: "thin", color: { argb: "FFE2E8F0" } },
+          bottom: { style: "thin", color: { argb: "FFE2E8F0" } },
+          left: { style: "thin", color: { argb: "FFE2E8F0" } },
+          right: { style: "thin", color: { argb: "FFE2E8F0" } },
+        };
+        if (typeof cell.value === "number") {
+          if (headerLower.includes("cgpa") || headerLower.includes("gpa")) {
+            cell.numFmt = "0.00";
+            cell.alignment = { vertical: "middle", horizontal: "right" };
+          } else if (
+            headerLower.includes("solved") ||
+            headerLower.includes("count") ||
+            headerLower.includes("rank") ||
+            headerLower.includes("hires")
+          ) {
+            cell.numFmt = "#,##0";
+            cell.alignment = { vertical: "middle", horizontal: "right" };
           }
         }
       });
-      return { wch: Math.max(maxLen + 4, 12) };
     });
-    worksheet['!cols'] = colWidths;
 
-    const totalRows = data.length + 1;
-    const lastColLetter = getColLetter(headers.length);
-    worksheet['!autofilter'] = { ref: `A1:${lastColLetter}${totalRows}` };
-
-    headers.forEach((header, colIndex) => {
-      const colLetter = getColLetter(colIndex + 1);
-      const headerLower = header.toLowerCase();
-
-      for (let r = 2; r <= totalRows; r++) {
-        const cellRef = `${colLetter}${r}`;
-        const cell = worksheet[cellRef];
-        if (!cell) continue;
-
-        if (headerLower.includes("cgpa") || headerLower.includes("gpa")) {
-          const val = Number(cell.v);
-          if (!isNaN(val)) {
-            cell.v = val;
-            cell.t = 'n';
-            cell.z = '0.00';
-          }
-        } else if (headerLower.includes("solved") || headerLower.includes("count") || headerLower.includes("rank") || headerLower.includes("hires")) {
-          const val = Number(cell.v);
-          if (!isNaN(val)) {
-            cell.v = val;
-            cell.t = 'n';
-            cell.z = '#,##0';
-          }
-        }
-      }
-    });
+    // Enable native Excel/ONLYOFFICE sorting & filtering dropdowns
+    worksheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: data.length + 1, column: headers.length },
+    };
   }
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
   const finalFilename = filename.endsWith(".xlsx") ? filename : `${filename}.xlsx`;
-  XLSX.writeFile(workbook, finalFilename);
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = finalFilename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 
   logExportAction('excel', finalFilename, data.length);
-}
-
-function getColLetter(colIndex: number): string {
-  let letter = "";
-  while (colIndex > 0) {
-    const temp = (colIndex - 1) % 26;
-    letter = String.fromCharCode(65 + temp) + letter;
-    colIndex = Math.floor((colIndex - temp) / 26);
-  }
-  return letter;
 }
 
 export async function exportToPDF(title: string, headers: string[], rows: (string | number)[][], filename: string) {

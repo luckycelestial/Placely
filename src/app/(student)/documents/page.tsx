@@ -22,7 +22,7 @@ import { isStudentInAudience } from "@/modules/communications";
 import { getActiveStudentId, isValidUuid } from "@/modules/auth";
 import { toast } from "sonner";
 import { getYearFromBatch, getBatchRangeFromYear, getRomanYear } from "@/shared/utils/batch-utils";
-import { apiCall, uploadFileToR2, getSignedDownloadUrl, deleteFileFromR2 } from "@/shared/api-client";
+import { apiCall, uploadFile, downloadFile, deleteFile, type UploadedFileResponse } from "@/shared/api-client";
 
 function getGoogleDrivePreviewUrl(url: string): string | null {
   if (!url) return null;
@@ -57,17 +57,15 @@ interface Document {
   isRequired: boolean;
 }
 
-const INITIAL_DOCUMENTS = [
-  {
-    title: "Primary Placement Resume",
-    type: "Resume",
-    format: "file" as const,
-    reference: "Not Provided",
-    storage_path: "",
-    status: "Completed" as const,
-    isRequired: true
-  }
-];
+const INITIAL_DOCUMENTS: Array<{
+  title: string;
+  type: string;
+  format: "file" | "link";
+  reference: string;
+  storage_path: string;
+  status: "Completed" | "Pending" | "Rejected" | "Not Provided";
+  isRequired: boolean;
+}> = [];
 
 export default function DocumentsCenterPage() {
   const [documentsList, setDocumentsList] = useState<Document[]>([]);
@@ -308,6 +306,7 @@ export default function DocumentsCenterPage() {
     let finalUrl = reference.trim();
     let finalStoragePath = "";
 
+    let uploadedMeta: UploadedFileResponse | null = null;
     if (uploadMode === "file") {
       if (!selectedFile) {
         toast.error("Please select a file to upload.");
@@ -320,16 +319,17 @@ export default function DocumentsCenterPage() {
 
       setUploading(true);
       try {
-        const uploadData = await uploadFileToR2(
+        const uploadData = await uploadFile(
           selectedFile,
           type === "Resume" ? "resume" : "document",
-          title.trim()
+          type
         );
+        uploadedMeta = uploadData;
         finalUrl = uploadData.url;
         finalStoragePath = uploadData.key;
       } catch (err: any) {
         console.error("Upload error:", err);
-        toast.error(err.message || "Failed to upload file to Cloudflare R2.");
+        toast.error(err.message || "Failed to upload file.");
         setUploading(false);
         return;
       }
@@ -348,10 +348,17 @@ export default function DocumentsCenterPage() {
         documentType: type,
         url: finalUrl,
         storagePath: finalStoragePath,
+        driveFileId: uploadedMeta?.driveFileId,
+        parentFolderId: uploadedMeta?.parentFolderId,
+        originalFilename: uploadedMeta?.filename,
+        mimeType: uploadedMeta?.mimeType,
+        fileSize: uploadedMeta?.size,
+        category: uploadedMeta?.category,
+        storageProvider: uploadedMeta ? "google_drive" : "link",
         isRequired,
       });
 
-      toast.success(uploadMode === "file" ? "File uploaded to Cloudflare R2 successfully!" : "Document link added successfully.");
+      toast.success(uploadMode === "file" ? "File uploaded successfully!" : "Document link added successfully.");
       await fetchDocs(); // Reload from DB
       setIsAddModalOpen(false);
       clearForm();
@@ -371,6 +378,7 @@ export default function DocumentsCenterPage() {
     let finalUrl = selectedDoc.reference;
     let finalStoragePath = selectedDoc.storagePath || "";
 
+    let uploadedMeta: UploadedFileResponse | null = null;
     if (uploadMode === "file") {
       if (selectedFile) {
         if (selectedFile.size > 5 * 1024 * 1024) {
@@ -380,22 +388,18 @@ export default function DocumentsCenterPage() {
 
         setUploading(true);
         try {
-          const uploadData = await uploadFileToR2(
+          const uploadData = await uploadFile(
             selectedFile,
             type === "Resume" ? "resume" : "document",
-            title.trim()
+            type,
+            selectedDoc.storagePath || undefined
           );
-
-          // Clean up old file if different
-          if (selectedDoc.storagePath && selectedDoc.storagePath !== uploadData.key) {
-            deleteFileFromR2(selectedDoc.storagePath).catch(() => {});
-          }
-
+          uploadedMeta = uploadData;
           finalUrl = uploadData.url;
           finalStoragePath = uploadData.key;
         } catch (err: any) {
           console.error("Upload error:", err);
-          toast.error(err.message || "Failed to upload file to Cloudflare R2.");
+          toast.error(err.message || "Failed to upload file.");
           setUploading(false);
           return;
         }
@@ -426,6 +430,17 @@ export default function DocumentsCenterPage() {
         documentType: type,
         url: finalUrl,
         storagePath: finalStoragePath,
+        ...(uploadedMeta
+          ? {
+              driveFileId: uploadedMeta.driveFileId,
+              parentFolderId: uploadedMeta.parentFolderId,
+              originalFilename: uploadedMeta.filename,
+              mimeType: uploadedMeta.mimeType,
+              fileSize: uploadedMeta.size,
+              category: uploadedMeta.category,
+              storageProvider: "google_drive",
+            }
+          : {}),
         isRequired,
         isVirtual,
       });
@@ -448,7 +463,7 @@ export default function DocumentsCenterPage() {
 
     try {
       if (selectedDoc.storagePath) {
-        deleteFileFromR2(selectedDoc.storagePath).catch((e) => console.warn("Failed to delete from R2:", e));
+        deleteFile(selectedDoc.storagePath).catch((e) => console.warn("Failed to delete stored file:", e));
       }
 
       await apiCall("deleteStudentDocument", selectedDoc.id);
@@ -466,11 +481,11 @@ export default function DocumentsCenterPage() {
     if (doc.reference === "Not Provided") return;
     if (doc.storagePath) {
       try {
-        const presigned = await getSignedDownloadUrl(doc.storagePath);
-        setPreviewDoc({ ...doc, reference: presigned });
+        const downloadUrl = await downloadFile(doc.storagePath);
+        setPreviewDoc({ ...doc, reference: downloadUrl });
         return;
       } catch (err: any) {
-        console.error("Failed to generate preview URL:", err);
+        console.error("Failed to resolve preview URL:", err);
         toast.error("Failed to load secure document preview.");
         return;
       }

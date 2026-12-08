@@ -2,13 +2,12 @@
 
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import { LuMoveRight, LuPlus, LuSlidersHorizontal, LuX, LuRotateCcw, LuSearch, LuFilter, LuEye } from "react-icons/lu";
+import { LuMoveRight, LuPlus, LuSlidersHorizontal, LuX, LuRotateCcw, LuSearch, LuFilter, LuEye, LuFileSpreadsheet } from "react-icons/lu";
 import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { db } from "@/shared/api-client";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
-import { exportToPDF } from "@/shared/utils";
+import { exportToExcel, exportToPDF } from "@/shared/utils";
 import { getSettingByKey } from "@/modules/administration";
 import {
   type Stage,
@@ -23,6 +22,7 @@ import {
   AddStageModal,
   RemoveStageModal,
   MoveSelectedModal,
+  AtsShortlistImportModal,
 } from "@/modules/applications";
 
 interface AtsAppRecord {
@@ -85,6 +85,7 @@ function ATSTrackerContent() {
   const [stages, setStages] = useState<Stage[]>(DEFAULT_STAGES);
   const [defaultStages, setDefaultStages] = useState<Stage[]>(DEFAULT_STAGES);
   const [showAddStageModal, setShowAddStageModal] = useState(false);
+  const [showShortlistImportModal, setShowShortlistImportModal] = useState(false);
   const [newStageName, setNewStageName] = useState("");
   const [stageToRemove, setStageToRemove] = useState<string | null>(null);
   const [openMappingDropdown, setOpenMappingDropdown] = useState<string | null>(null);
@@ -381,10 +382,7 @@ function ATSTrackerContent() {
           "Applied",
         "Last Updated": app.updated,
       }));
-      const worksheet = XLSX.utils.json_to_sheet(exportData);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, "Applications");
-      XLSX.writeFile(workbook, `ATS_Report_${new Date().getTime()}.xlsx`);
+      await exportToExcel(exportData, `ATS_Report_${new Date().getTime()}`, "Applications");
       toast.success("Excel exported successfully!");
     } catch (error) {
       console.error("Failed to download report:", error);
@@ -519,6 +517,16 @@ function ATSTrackerContent() {
           >
             <LuEye size={14} />
             <span>Hover Details</span>
+          </button>
+
+          {/* Import Shortlist Sheet */}
+          <button
+            onClick={() => setShowShortlistImportModal(true)}
+            className="flex items-center gap-2 h-9 rounded-lg border border-border-subtle bg-surface hover:bg-background px-3.5 text-xs font-bold text-foreground shadow-sm transition-all"
+            title="Import shortlisted candidates from Excel/CSV to advance them to the next round"
+          >
+            <LuFileSpreadsheet size={14} className="text-primary" />
+            <span>Import Shortlist</span>
           </button>
 
           {/* Standalone Export Dropdown */}
@@ -732,6 +740,15 @@ function ATSTrackerContent() {
           onTargetChange={setTargetStage}
           onConfirm={handleMoveSelected}
           onClose={() => setShowMoveModal(false)}
+        />
+      )}
+      {showShortlistImportModal && (
+        <AtsShortlistImportModal
+          drives={drives}
+          activeDriveId={activeDrive}
+          applications={applications}
+          onSuccess={loadInitialData}
+          onClose={() => setShowShortlistImportModal(false)}
         />
       )}
     </div>

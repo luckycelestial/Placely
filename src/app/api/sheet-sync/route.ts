@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/shared/errors/api-error";
 import { syncStudentsFromSheet } from "@/modules/students/server";
 
 export async function POST(req: Request) {
@@ -40,11 +41,6 @@ export async function POST(req: Request) {
       data: results,
     });
   } catch (error: unknown) {
-    console.error("Sheet sync error:", error);
-    const errorMessage = error instanceof Error ? error.message : "Failed to sync sheet data";
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+    return handleApiError(error, "Sheet Sync Error");
   }
 }

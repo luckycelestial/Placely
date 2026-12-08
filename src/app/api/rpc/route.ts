@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/shared/errors/api-error";
+import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
 import { serverServices } from "@/server";
 import { verifyTurnstileToken } from "@/infrastructure/integrations";
+import { rpcRequestEnvelopeSchema, validateRpcArgs } from "@/modules/auth/policies/rpc-schemas";
 import {
   getAuthenticatedUser,
   buildActionPolicies,
@@ -11,16 +14,41 @@ import {
 
 const ACTION_POLICIES = buildActionPolicies(serverServices);
 
+const EXPENSIVE_RPC_ACTIONS = new Set([
+  "generateSystemReport",
+  "generateStudentReport",
+  "generateStudentProfilePDF",
+  "bulkCreateStudents",
+  "bulkUploadResults",
+  "bulkCreateOffers",
+  "bulkTransitionApplications",
+  "generateDriveEligibilityShortlist",
+  "autoShortlistDriveApplicants",
+]);
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { action, args = [], turnstileToken } = body;
+    const rl = checkRateLimit({ key: `rpc:${getClientIp(req)}`, limit: 200, windowMs: 60_000 });
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
 
-    if (!action || typeof action !== "string") {
+    const rawBody = await req.json();
+    const envelope = rpcRequestEnvelopeSchema.safeParse(rawBody);
+    if (!envelope.success) {
       return NextResponse.json(
-        { success: false, error: "Action name is required." },
+        { success: false, error: envelope.error.issues[0]?.message || "Action name is required." },
         { status: 400 }
       );
+    }
+
+    const { action, args, turnstileToken } = envelope.data;
+
+    if (EXPENSIVE_RPC_ACTIONS.has(action)) {
+      const expensiveRl = checkRateLimit({
+        key: `rpc-expensive:${getClientIp(req)}:${action}`,
+        limit: 15,
+        windowMs: 60_000,
+      });
+      if (!expensiveRl.allowed) return rateLimitExceededResponse(expensiveRl.retryAfterSeconds);
     }
 
     // 1. Strict Allowlist Gate: Reject unapproved actions or generic database helpers
@@ -83,7 +111,16 @@ export async function POST(req: Request) {
       }
     }
 
-    // 7. Execute Server Action
+    // 7. Server-side Input Validation (Zod)
+    const validation = validateRpcArgs(action, Array.isArray(finalArgs) ? finalArgs : []);
+    if (!validation.valid) {
+      return NextResponse.json(
+        { success: false, error: validation.error },
+        { status: 400 }
+      );
+    }
+
+    // 8. Execute Server Action
     const fn = serverServices[action];
     if (typeof fn !== "function") {
       return NextResponse.json(
@@ -95,11 +132,6 @@ export async function POST(req: Request) {
     const result = await fn(...(Array.isArray(finalArgs) ? finalArgs : []));
     return NextResponse.json({ success: true, data: result });
   } catch (error: unknown) {
-    console.error("[API RPC Error]:", error);
-    const errorMessage = error instanceof Error ? error.message : "Internal server error";
-    return NextResponse.json(
-      { success: false, error: errorMessage },
-      { status: 500 }
-    );
+    return handleApiError(error, "API RPC Error");
   }
 }

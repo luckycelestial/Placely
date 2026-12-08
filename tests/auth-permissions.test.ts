@@ -197,18 +197,18 @@ test('Security: Outbound webhook destination restricts private IPs and metadata 
   }
 });
 
-test('Storage Security: R2 Private Document Download requires authentication and ownership', async () => {
+test('Storage Security: Private Google Drive Document Download requires authentication and ownership', async () => {
   const studentIdentity = await createRealTestIdentity('student');
   const adminIdentity = await createRealTestIdentity('admin');
 
   try {
     // 1. Unauthenticated GET request to /api/upload
-    const reqUnauth = new NextRequest('http://localhost:3000/api/upload?key=resumes/test-student/resume.pdf');
+    const reqUnauth = new NextRequest('http://localhost:3000/api/upload?fileId=drive-file-test-123');
     const resUnauth = await uploadGetHandler(reqUnauth);
     assert.equal(resUnauth.status, 401);
 
-    // 2. Student requesting another student resume
-    const reqStudentOther = new NextRequest('http://localhost:3000/api/upload?key=resumes/student-victim/resume.pdf', {
+    // 2. Student requesting another student or unreferenced Drive file ID
+    const reqStudentOther = new NextRequest('http://localhost:3000/api/upload?fileId=drive-file-victim-456', {
       headers: {
         Authorization: `Bearer ${studentIdentity.token}`,
       },
@@ -217,7 +217,7 @@ test('Storage Security: R2 Private Document Download requires authentication and
     assert.equal(resStudentOther.status, 403);
 
     // 3. Path traversal attack
-    const reqTraversal = new NextRequest('http://localhost:3000/api/upload?key=../secret.txt', {
+    const reqTraversal = new NextRequest('http://localhost:3000/api/upload?fileId=../secret.txt', {
       headers: {
         Authorization: `Bearer ${adminIdentity.token}`,
       },

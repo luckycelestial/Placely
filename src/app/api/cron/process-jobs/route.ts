@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { handleApiError } from "@/shared/errors/api-error";
 import { runJobProcessingCycle } from "@/infrastructure/queue";
 
 export async function POST(req: Request) {
@@ -19,9 +20,7 @@ export async function POST(req: Request) {
     const result = await runJobProcessingCycle(25);
     return NextResponse.json({ ok: true, ...result });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Background processing error";
-    console.error("[Cron Job Process Error]:", msg);
-    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
+    return handleApiError(error, "Cron Job Process Error", { ok: false });
   }
 }
 

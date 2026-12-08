@@ -5,6 +5,13 @@ export interface StudentDocumentRecord {
   document_type: string;
   url: string;
   storage_path?: string | null;
+  drive_file_id?: string | null;
+  parent_folder_id?: string | null;
+  original_filename?: string | null;
+  mime_type?: string | null;
+  file_size?: number | null;
+  category?: string | null;
+  storage_provider?: string | null;
   is_required?: boolean;
   verification_status: string;
   remarks?: string | null;
@@ -17,6 +24,14 @@ export interface StudentDocumentCreateInput {
   documentType: string;
   url: string;
   storagePath?: string;
+  driveFileId?: string;
+  parentFolderId?: string;
+  originalFilename?: string;
+  mimeType?: string;
+  fileSize?: number;
+  category?: string;
+  uploadedByUserId?: string;
+  storageProvider?: string;
   isRequired?: boolean;
 }
 
@@ -27,6 +42,14 @@ export interface StudentDocumentUpdateInput {
   documentType: string;
   url: string;
   storagePath?: string;
+  driveFileId?: string;
+  parentFolderId?: string;
+  originalFilename?: string;
+  mimeType?: string;
+  fileSize?: number;
+  category?: string;
+  uploadedByUserId?: string;
+  storageProvider?: string;
   isRequired?: boolean;
   isVirtual?: boolean;
 }

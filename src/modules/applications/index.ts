@@ -27,6 +27,7 @@ export {
   RemoveStageModal,
   MoveSelectedModal,
 } from './components/ats/ats-modals';
+export { AtsShortlistImportModal } from './components/ats/ats-shortlist-import-modal';
 
 export { PlacementStreamsTab } from './components/progress/PlacementStreamsTab';
 export { PipelineCard } from './components/progress/PipelineCard';

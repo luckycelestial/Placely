@@ -23,7 +23,9 @@ import {
 } from "@/modules/documents";
 import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
 import { exportToExcel, exportToPDF } from "@/shared/utils/export-utils";
-import { apiCall, getSignedDownloadUrl } from "@/shared/api-client";
+import { apiCall, downloadFile } from "@/shared/api-client";
+import { isStudentInAudience } from "@/modules/communications";
+import { getBatchRangeFromYear } from "@/shared/utils/batch-utils";
 
 interface StudentStatus {
   studentId: string;
@@ -228,10 +230,11 @@ export default function AdminDocumentsPage() {
         }
       >();
 
-      // Seed with initial default documents
-      const INITIAL_TITLES = [
-        { title: "Primary Placement Resume", type: "Resume" }
-      ].filter(d => !deletedDefaults.some((deleted: string) => deleted.toLowerCase() === d.title.toLowerCase()));
+      // Default document placeholders removed; only explicit DB/notice requests are shown
+      const INITIAL_TITLES: Array<{ title: string; type: string }> = [].filter(
+        (d: { title: string; type: string }) =>
+          !deletedDefaults.some((deleted: string) => deleted.toLowerCase() === d.title.toLowerCase())
+      );
       INITIAL_TITLES.forEach(d => uniqueDocs.set(d.title.toLowerCase(), d));
 
       // Append notice requested documents
@@ -278,24 +281,47 @@ export default function AdminDocumentsPage() {
       const students = studentsData || [];
 
       uniqueDocs.forEach((docInfo) => {
-        const studentStatuses: StudentStatus[] = students.map((std) => {
-          const profileObj = Array.isArray(std.student_profiles) ? std.student_profiles[0] : std.student_profiles;
-          const resumeUrlFromProfile = profileObj?.resume_url;
-          const isResumeType = docInfo.type.toLowerCase() === 'resume' || docInfo.title.toLowerCase().includes('resume');
+        const targetStudents = docInfo.noticeDetails?.audience
+          ? students.filter((std) => {
+              const profileObj = Array.isArray(std.student_profiles) ? std.student_profiles[0] : std.student_profiles;
+              const range = std.year ? getBatchRangeFromYear(std.year) : null;
+              const batchStr = range ? `${range.startYear}-${range.endYear}` : undefined;
+              let placementGroup: string | undefined;
+              const rawPref = profileObj?.work_mode_preference || "";
+              if (rawPref.trim().startsWith("{")) {
+                try {
+                  const parsed = JSON.parse(rawPref);
+                  placementGroup = parsed["placement_groups"] || parsed["placement_group"] || undefined;
+                } catch {
+                  placementGroup = rawPref;
+                }
+              } else if (rawPref) {
+                placementGroup = rawPref;
+              }
+              return isStudentInAudience(
+                {
+                  department: std.department || undefined,
+                  batch: batchStr,
+                  specializations: profileObj?.specializations || [],
+                  placementGroup,
+                },
+                docInfo.noticeDetails!.audience
+              );
+            })
+          : students;
 
+        const studentStatuses: StudentStatus[] = targetStudents.map((std) => {
           const upload = docsData?.find(
             (d) => d.student_id === std.id && d.title.toLowerCase() === docInfo.title.toLowerCase()
           );
 
-          const finalUrl = (upload && upload.url && upload.url !== "Not Provided") 
-            ? upload.url 
-            : (isResumeType && resumeUrlFromProfile && resumeUrlFromProfile.startsWith('http') ? resumeUrlFromProfile : null);
+          const finalUrl = upload && upload.url && upload.url !== "Not Provided" ? upload.url : null;
 
-          if (finalUrl) {
+          if (finalUrl && upload) {
             const mappedStatus: "Completed" | "Pending" | "Rejected" =
-              upload?.verification_status === "Verified" || upload?.verification_status === "Completed" || (!upload && isResumeType)
+              upload.verification_status === "Verified" || upload.verification_status === "Completed"
                 ? "Completed"
-                : upload?.verification_status === "Rejected"
+                : upload.verification_status === "Rejected"
                 ? "Rejected"
                 : "Pending";
             return {
@@ -303,11 +329,13 @@ export default function AdminDocumentsPage() {
               name: std.name || "Unknown Student",
               registerNumber: std.register_number || "N/A",
               department: std.department || "N/A",
-              submissionId: upload?.id || std.id,
+              submissionId: upload.id,
               url: finalUrl,
-              storagePath: upload?.storage_path || undefined,
+              storagePath: upload.storage_path || undefined,
               status: mappedStatus,
-              updatedAt: upload?.updated_at ? new Date(upload.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : "Verified"
+              updatedAt: upload.updated_at
+                ? new Date(upload.updated_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })
+                : "Pending",
             };
           }
 
@@ -630,9 +658,9 @@ export default function AdminDocumentsPage() {
             let viewUrl = std.url!;
             if (std.storagePath) {
               try {
-                viewUrl = await getSignedDownloadUrl(std.storagePath);
+                viewUrl = await downloadFile(std.storagePath);
               } catch (e) {
-                console.error("Failed to generate signed download url:", e);
+                console.error("Failed to build document download url:", e);
               }
             }
             setPreviewDoc({

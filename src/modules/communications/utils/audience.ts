@@ -66,6 +66,7 @@ export function isStudentInAudience(student: MatchStudentInfo, audience: string)
       groupPart === 'All Groups' ||
       groupPart === 'All Students' ||
       groupPart === 'All' ||
+      !!(student.batch && (student.batch.includes(groupPart) || groupPart.includes(student.batch))) ||
       !!(student.department && (student.department.includes(groupPart) || groupPart.includes(student.department))) ||
       !!(student.specializations && student.specializations.some((s) => s.includes(groupPart) || groupPart.includes(s))) ||
       !!(student.placementGroup && student.placementGroup.includes(groupPart));

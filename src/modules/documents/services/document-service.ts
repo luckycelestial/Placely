@@ -100,7 +100,15 @@ export async function createStudentDocumentEntry(input: StudentDocumentCreateInp
     title: input.title.trim(),
     document_type: input.documentType,
     url: input.url,
-    storage_path: input.storagePath || '',
+    storage_path: input.storagePath || input.driveFileId || '',
+    drive_file_id: input.driveFileId || null,
+    parent_folder_id: input.parentFolderId || null,
+    original_filename: input.originalFilename || null,
+    mime_type: input.mimeType || null,
+    file_size: input.fileSize ?? null,
+    category: input.category || null,
+    uploaded_by_user_id: input.uploadedByUserId || null,
+    storage_provider: input.storageProvider || (input.driveFileId ? 'google_drive' : 'link'),
     is_required: Boolean(input.isRequired),
     verification_status: 'pending',
   });
@@ -113,27 +121,26 @@ export async function createStudentDocumentEntry(input: StudentDocumentCreateInp
 }
 
 export async function updateStudentDocumentEntry(input: StudentDocumentUpdateInput) {
-  let result;
-  if (input.isVirtual) {
-    result = await insertSingleStudentDocument({
-      student_id: input.studentId,
-      title: input.title.trim(),
-      document_type: input.documentType,
-      url: input.url,
-      storage_path: input.storagePath || '',
-      is_required: Boolean(input.isRequired),
-      verification_status: 'pending',
-    });
-  } else {
-    result = await updateStudentDocumentOwnedByStudent(input.docId, input.studentId, {
-      title: input.title.trim(),
-      document_type: input.documentType,
-      url: input.url,
-      storage_path: input.storagePath || '',
-      is_required: Boolean(input.isRequired),
-      verification_status: 'pending',
-    });
-  }
+  const docPayload = {
+    title: input.title.trim(),
+    document_type: input.documentType,
+    url: input.url,
+    storage_path: input.storagePath || input.driveFileId || '',
+    drive_file_id: input.driveFileId || null,
+    parent_folder_id: input.parentFolderId || null,
+    original_filename: input.originalFilename || null,
+    mime_type: input.mimeType || null,
+    file_size: input.fileSize ?? null,
+    category: input.category || null,
+    uploaded_by_user_id: input.uploadedByUserId || null,
+    storage_provider: input.storageProvider || (input.driveFileId ? 'google_drive' : 'link'),
+    is_required: Boolean(input.isRequired),
+    verification_status: 'pending',
+  };
+
+  const result = input.isVirtual
+    ? await insertSingleStudentDocument({ student_id: input.studentId, ...docPayload })
+    : await updateStudentDocumentOwnedByStudent(input.docId, input.studentId, docPayload);
 
   if (input.documentType === 'Resume' && input.url) {
     await syncResumeUrlOnProfile(input.studentId, input.url);

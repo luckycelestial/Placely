@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { handleApiError } from '@/shared/errors/api-error';
 import { getAuthenticatedUser } from '@/modules/auth/server';
 import { listStudentDirectory } from '@/modules/students/server';
 
@@ -19,11 +20,7 @@ export async function GET(req: Request) {
     const data = await listStudentDirectory(limit);
 
     return NextResponse.json({ success: true, data });
-  } catch (error: any) {
-    console.error('Failed to fetch students from DB:', error);
-    return NextResponse.json(
-      { error: error.message || 'Database query failed', data: [] },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    return handleApiError(error, 'Students Directory Error', { data: [] });
   }
 }

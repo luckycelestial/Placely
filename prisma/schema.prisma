@@ -54,6 +54,7 @@ model Student {
   activeArrears      Int       @default(0) @map("active_arrears")
   historyOfBacklogs  Boolean   @default(false) @map("history_of_backlogs")
   semesterCgpa       Json?     @map("semester_cgpa")
+  driveFolderId      String?   @unique @map("drive_folder_id")
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
   deletedAt          DateTime? @map("deleted_at")
@@ -120,12 +121,38 @@ model StudentDocument {
   title              String
   url                String
   storagePath        String?  @map("storage_path")
+  driveFileId        String?  @unique @map("drive_file_id")
+  parentFolderId     String?  @map("parent_folder_id")
+  originalFilename   String?  @map("original_filename")
+  mimeType           String?  @map("mime_type")
+  fileSize           Int?     @map("file_size")
+  category           String?
+  uploadedByUserId   String?  @map("uploaded_by_user_id") @db.Uuid
+  storageProvider    String   @default("google_drive") @map("storage_provider")
+  migrationStatus    String   @default("none") @map("migration_status")
   isRequired         Boolean  @default(false) @map("is_required")
   verificationStatus String   @default("pending") @map("verification_status")
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
 
+  @@index([studentId])
+  @@index([parentFolderId])
   @@map("student_documents")
+}
+
+model DriveFolderCache {
+  id             String   @id @default(uuid()) @db.Uuid
+  parentFolderId String   @map("parent_folder_id")
+  folderName     String   @map("folder_name")
+  driveFolderId  String   @unique @map("drive_folder_id")
+  level          String
+  scopeKey       String?  @map("scope_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@unique([parentFolderId, folderName])
+  @@index([scopeKey])
+  @@map("drive_folder_cache")
 }
 
 model Company {
