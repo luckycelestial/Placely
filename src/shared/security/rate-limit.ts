@@ -6,15 +6,26 @@ interface RateLimitBucket {
 }
 
 const buckets = new Map<string, RateLimitBucket>();
+const MAX_BUCKETS = 10_000;
 let lastPruneAt = Date.now();
 
-function pruneExpiredBuckets(now: number) {
-  if (now - lastPruneAt < 60_000) return;
+function pruneExpiredBuckets(now: number, force = false) {
+  if (!force && now - lastPruneAt < 60_000) return;
   lastPruneAt = now;
   for (const [key, bucket] of buckets.entries()) {
     if (bucket.resetAt <= now) {
       buckets.delete(key);
     }
+  }
+}
+
+function enforceBucketCapacity(now: number) {
+  if (buckets.size < MAX_BUCKETS) return;
+  pruneExpiredBuckets(now, true);
+  while (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (!oldestKey) break;
+    buckets.delete(oldestKey);
   }
 }
 
@@ -43,6 +54,7 @@ export function checkRateLimit(params: {
 
   const existing = buckets.get(params.key);
   if (!existing || existing.resetAt <= now) {
+    enforceBucketCapacity(now);
     buckets.set(params.key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, remaining: Math.max(0, params.limit - 1), retryAfterSeconds: 0 };
   }

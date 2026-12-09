@@ -1,10 +1,11 @@
 import 'server-only';
+import { prisma } from '@/infrastructure/database/prisma';
+import { AppError } from '@/shared/errors/api-error';
 import { transitionApplication } from '@/modules/state-engine/server';
 import {
   bulkInsertOffersWithCompanyResolution,
   deleteOfferById,
   findAllOffersWithDetails,
-  findApplicationIdForStudentDrive,
   findOfferIdForStudentDrive,
   findPendingApprovals,
   findStudentOffers,
@@ -54,27 +55,58 @@ export async function getStudentOffers(studentId: string) {
 export async function acceptOffer(
   studentId: string,
   driveId: string,
-  _companyId: string,
-  _roleTitle: string,
-  _packageCtc: string,
-  applicationId: string
+  actorRole: 'student' | 'admin' | 'staff' = 'student',
+  actorId?: string
 ) {
-  const resolvedApplicationId = applicationId || (await findApplicationIdForStudentDrive(studentId, driveId));
-  if (!resolvedApplicationId) {
-    throw new Error('Application record not found for offer acceptance.');
+  if (!studentId || !driveId) {
+    throw new AppError('Student ID and Drive ID are required to accept an offer.', 400, 'INVALID_INPUT');
   }
 
-  await transitionApplication({
-    applicationId: resolvedApplicationId,
+  const app = await prisma.application.findFirst({
+    where: { studentId, driveId, deletedAt: null },
+    select: {
+      id: true,
+      currentStage: true,
+      status: true,
+      drive: { select: { status: true, deletedAt: true } },
+    },
+  });
+  if (!app) {
+    throw new AppError('Application record not found for offer acceptance.', 404, 'APPLICATION_NOT_FOUND');
+  }
+  if (
+    !app.drive ||
+    app.drive.deletedAt ||
+    ['draft', 'cancelled', 'archived'].includes((app.drive.status || '').toLowerCase())
+  ) {
+    throw new AppError('Associated placement drive is no longer valid for offer acceptance.', 400, 'INVALID_DRIVE_STATE');
+  }
+
+  const offer = await prisma.offer.findUnique({
+    where: { studentId_driveId: { studentId, driveId } },
+    select: { id: true, deletedAt: true },
+  });
+  if (!offer || offer.deletedAt) {
+    throw new AppError('Offer record not found.', 404, 'OFFER_NOT_FOUND');
+  }
+
+  const result = await transitionApplication({
+    applicationId: app.id,
     targetStageId: 'accepted',
-    actorId: studentId,
-    actorRole: 'student',
+    expectedCurrentStage: app.currentStage || 'applied',
+    actorId: actorId || studentId,
+    actorRole,
     source: 'api',
-    remarks: 'Offer accepted by student',
+    remarks: actorRole === 'student' ? 'Offer accepted by student' : 'Offer accepted by placement staff',
   });
 
   const offerId = await findOfferIdForStudentDrive(studentId, driveId);
-  return { success: true, offerId };
+  return {
+    success: true,
+    offerId,
+    applicationId: result.applicationId,
+    studentPlacementStatus: result.studentPlacementStatus,
+  };
 }
 
 export async function setOfferJoiningDate(

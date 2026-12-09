@@ -76,7 +76,10 @@ export async function findStudentDocumentsByStudentId(studentId: string) {
   return rows.map(mapDocumentRow);
 }
 
-export async function upsertStudentDocumentRecord(payload: Record<string, unknown>) {
+export async function upsertStudentDocumentRecord(
+  payload: Record<string, unknown>,
+  options?: { allowVerificationStatus?: boolean }
+) {
   const id = payload.id as string | undefined;
   const studentId = String(payload.student_id || '');
   const documentType = String(payload.document_type || 'Document');
@@ -84,7 +87,28 @@ export async function upsertStudentDocumentRecord(payload: Record<string, unknow
   const url = String(payload.url || '');
   const storagePath = (payload.storage_path as string | null | undefined) ?? null;
   const isRequired = Boolean(payload.is_required);
-  const verificationStatus = String(payload.verification_status || 'pending');
+  const allowVerificationStatus = options?.allowVerificationStatus === true;
+  const verificationStatus = allowVerificationStatus
+    ? String(payload.verification_status || 'pending')
+    : 'pending';
+
+  if (id) {
+    const existing = await prisma.studentDocument.findUnique({
+      where: { id },
+      select: { id: true, studentId: true, verificationStatus: true },
+    });
+    if (existing) {
+      if (existing.studentId !== studentId) {
+        throw new Error('Forbidden: Document does not belong to student.');
+      }
+      if (
+        !allowVerificationStatus &&
+        ['verified', 'completed'].includes(existing.verificationStatus.toLowerCase())
+      ) {
+        throw new Error('Forbidden: Verified documents cannot be modified or downgraded by students.');
+      }
+    }
+  }
 
   const row = id
     ? await prisma.studentDocument.upsert({
@@ -312,14 +336,21 @@ export async function insertSingleStudentDocument(doc: Record<string, unknown>) 
 export async function updateStudentDocumentOwnedByStudent(
   docId: string,
   studentId: string,
-  updates: Record<string, unknown>
+  updates: Record<string, unknown>,
+  options?: { allowOverwriteVerified?: boolean }
 ) {
   const existing = await prisma.studentDocument.findFirst({
     where: { id: docId, studentId },
-    select: { id: true },
+    select: { id: true, verificationStatus: true },
   });
   if (!existing) {
     throw new Error('Document not found or not owned by student.');
+  }
+  if (
+    !options?.allowOverwriteVerified &&
+    ['verified', 'completed'].includes(existing.verificationStatus.toLowerCase())
+  ) {
+    throw new Error('Forbidden: Verified documents cannot be modified or downgraded by students.');
   }
 
   const driveFileId =

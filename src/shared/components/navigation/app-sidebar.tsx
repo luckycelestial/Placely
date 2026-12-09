@@ -127,9 +127,12 @@ export function AppSidebar({ role, onSignOut }: AppSidebarProps) {
                 Contact Dev
               </a>
             ) : (
-              <button className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline w-full">
-                Open Support
-              </button>
+              <Link
+                href="/settings"
+                className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline w-full block text-center"
+              >
+                Account & Support
+              </Link>
             )}
             <button
               onClick={handleSignOut}

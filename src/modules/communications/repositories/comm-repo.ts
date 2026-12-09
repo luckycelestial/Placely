@@ -197,16 +197,18 @@ function eventToPrismaData(event: EventInput) {
 }
 
 export async function findNotices(limit: number = 20) {
+  const boundedLimit = Math.min(Math.max(1, limit), 200);
   const rows = await prisma.notice.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: limit,
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take: boundedLimit,
   });
   return rows.map((r) => dbRowToNotice(noticeModelToSnake(r)));
 }
 
 export async function findNoticesAll() {
   const rows = await prisma.notice.findMany({
-    orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+    orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+    take: 200,
   });
   return rows.map((r) => dbRowToNotice(noticeModelToSnake(r)));
 }
@@ -241,7 +243,8 @@ export async function toggleNoticePinRecord(id: string, currentPinned: boolean) 
 
 export async function findEvents() {
   const rows = await prisma.event.findMany({
-    orderBy: { startAt: 'asc' },
+    orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+    take: 200,
   });
   return rows.map((r) => dbRowToEvent(eventModelToSnake(r)));
 }
@@ -330,6 +333,8 @@ export async function findNoticeRsvps(noticeId: string) {
   const rows = await prisma.noticeRsvp.findMany({
     where: { noticeId },
     select: { id: true, studentName: true, rollNumber: true, branch: true, status: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: 500,
   });
 
   return rows.map((r) => ({

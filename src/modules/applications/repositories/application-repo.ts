@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/infrastructure/database/prisma';
+import { AppError } from '@/shared/errors/api-error';
 import { recalculateStudentPlacementStatus } from '@/modules/state-engine/server';
 import { formatRelativeTime } from '@/shared/utils';
 import type { ApplicationFilterOptions, BulkOfferInput } from '../types';
@@ -56,7 +57,7 @@ export async function findApplicationsFiltered(options: ApplicationFilterOptions
   const hasBatchFilter = Boolean(options.batch && options.batch !== 'All Batches');
   const hasSearch = Boolean(options.search && options.search.trim() !== '');
 
-  const where: Prisma.ApplicationWhereInput = {};
+  const where: Prisma.ApplicationWhereInput = { deletedAt: null };
 
   if (options.driveId && options.driveId !== 'All Drives') {
     where.driveId = options.driveId;
@@ -88,8 +89,8 @@ export async function findApplicationsFiltered(options: ApplicationFilterOptions
     if (options.endDate) where.appliedAt.lte = new Date(options.endDate);
   }
 
-  const limit = options.limit !== undefined ? options.limit : 1000;
-  const offset = options.offset !== undefined ? options.offset : 0;
+  const limit = Math.min(Math.max(1, options.limit !== undefined ? options.limit : 500), 500);
+  const offset = Math.max(0, options.offset !== undefined ? options.offset : 0);
 
   const rows = await prisma.application.findMany({
     where,
@@ -239,15 +240,121 @@ export async function findDriveForApplication(driveId: string) {
   };
 }
 
+export interface ApplicationCreationContext {
+  drive: {
+    id: string;
+    roleTitle: string;
+    status: string;
+    batch: string | null;
+    packageCtc: string | null;
+    applicationStart: Date | null;
+    applicationEnd: Date | null;
+    driveEnd: Date | null;
+    eligibilityRules: unknown;
+  };
+  student: {
+    id: string;
+    registerNumber: string;
+    department: string;
+    year: number;
+    cgpa: unknown;
+    activeArrears: number;
+    historyOfBacklogs: boolean;
+    workModePreference: string | null;
+    acceptedOffers: Array<{ id: string; packageCtc: unknown }>;
+  };
+  activePolicy: {
+    minCgpa: unknown;
+    maxActiveArrears: number | null;
+    allowHistoryOfBacklogs: boolean | null;
+    maxOffersAllowed: number | null;
+    upgradePolicyCtcMultiplier: unknown;
+  } | null;
+}
+
 export async function createApplicationAtomic(params: {
   studentId: string;
   driveId: string;
   notes?: string | null;
+  validateBeforeCreate?: (ctx: ApplicationCreationContext) => void | Promise<void>;
 }) {
-  const { studentId, driveId, notes = null } = params;
+  const { studentId, driveId, notes = null, validateBeforeCreate } = params;
 
   try {
     return await prisma.$transaction(async (tx) => {
+      if (validateBeforeCreate) {
+        const [drive, studentRow, activePolicy] = await Promise.all([
+          tx.jobDrive.findFirst({
+            where: { id: driveId, deletedAt: null },
+            select: {
+              id: true,
+              roleTitle: true,
+              status: true,
+              batch: true,
+              packageCtc: true,
+              applicationStart: true,
+              applicationEnd: true,
+              driveEnd: true,
+              eligibilityRules: true,
+            },
+          }),
+          tx.student.findFirst({
+            where: { id: studentId, deletedAt: null },
+            select: {
+              id: true,
+              registerNumber: true,
+              department: true,
+              year: true,
+              cgpa: true,
+              activeArrears: true,
+              historyOfBacklogs: true,
+              profiles: {
+                select: { workModePreference: true },
+                take: 1,
+              },
+              offers: {
+                where: { deletedAt: null, acceptanceStatus: 'accepted' },
+                select: { id: true, packageCtc: true },
+              },
+            },
+          }),
+          tx.placementPolicy.findFirst({
+            where: { isActive: true },
+            orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+            select: {
+              minCgpa: true,
+              maxActiveArrears: true,
+              allowHistoryOfBacklogs: true,
+              maxOffersAllowed: true,
+              upgradePolicyCtcMultiplier: true,
+            },
+          }),
+        ]);
+
+        if (!drive) {
+          throw new AppError('Placement drive not found.', 404, 'DRIVE_NOT_FOUND');
+        }
+        if (!studentRow) {
+          throw new AppError('Student profile not found.', 403, 'FORBIDDEN');
+        }
+
+        await validateBeforeCreate({
+          drive,
+          student: {
+            id: studentRow.id,
+            registerNumber: studentRow.registerNumber,
+            department: studentRow.department,
+            year: studentRow.year,
+            cgpa: studentRow.cgpa,
+            activeArrears: studentRow.activeArrears,
+            historyOfBacklogs: studentRow.historyOfBacklogs,
+            workModePreference: studentRow.profiles[0]?.workModePreference ?? null,
+            acceptedOffers: studentRow.offers,
+          },
+          activePolicy,
+        });
+      }
+
       const existing = await tx.application.findUnique({
         where: {
           studentId_driveId: { studentId, driveId },
@@ -256,7 +363,7 @@ export async function createApplicationAtomic(params: {
       });
 
       if (existing) {
-        throw new Error('You have already applied to this placement drive.');
+        throw new AppError('You have already applied to this placement drive.', 409, 'ALREADY_APPLIED');
       }
 
       const app = await tx.application.create({
@@ -302,7 +409,7 @@ export async function createApplicationAtomic(params: {
   } catch (err: unknown) {
     const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
     if (code === 'P2002') {
-      throw new Error('You have already applied to this placement drive.');
+      throw new AppError('You have already applied to this placement drive.', 409, 'ALREADY_APPLIED');
     }
     throw err;
   }

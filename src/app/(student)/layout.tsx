@@ -4,8 +4,15 @@ import { AppShell } from "@/shared/components/layout/app-shell";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getAuthSession, isValidUuid, setLoggedStudentId, signOutSession } from "@/modules/auth";
-import { authenticatedFetch } from "@/shared/api-client";
+import {
+  getAuthSession,
+  isValidUuid,
+  setLoggedStudentId,
+  signOutSession,
+  subscribeToAuthStateChanges,
+  syncAuthSessionCookies,
+} from "@/modules/auth";
+import { authenticatedFetch, db } from "@/shared/api-client";
 import { LuConstruction } from "react-icons/lu";
 
 const STUDENT_PORTAL_DISABLED = false;
@@ -17,25 +24,28 @@ export default function StudentLayout({
 }) {
   const router = useRouter();
   const [verifiedStudentId, setVerifiedStudentId] = useState<string | null>(null);
+  const [requiresPolicyConsent, setRequiresPolicyConsent] = useState(false);
+  const [acknowledgingConsent, setAcknowledgingConsent] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     async function verifyStudentSession() {
       try {
         const { data: { session } } = await getAuthSession();
-        if (!session?.access_token) {
-          setLoggedStudentId("");
-          router.push("/");
-          return;
+        if (session?.access_token && session?.refresh_token) {
+          void syncAuthSessionCookies(session).catch(() => {});
         }
 
-        const res = await authenticatedFetch("/api/auth/session", {
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
-        });
+        const res = await authenticatedFetch(
+          "/api/auth/session",
+          session?.access_token
+            ? { headers: { Authorization: `Bearer ${session.access_token}` } }
+            : undefined
+        );
         if (!res.ok) {
           setLoggedStudentId("");
-          router.push("/");
+          if (active) router.push("/");
           return;
         }
 
@@ -47,20 +57,35 @@ export default function StudentLayout({
           !isValidUuid(profile.studentId)
         ) {
           setLoggedStudentId("");
-          router.push("/");
+          if (active) router.push("/");
           return;
         }
 
         setLoggedStudentId(profile.studentId);
-        setVerifiedStudentId(profile.studentId);
+        if (active) setVerifiedStudentId(profile.studentId);
+        void db
+          .getMyConsentStatus()
+          .then((status: { requiresRenewal?: boolean }) => {
+            if (active && status?.requiresRenewal) setRequiresPolicyConsent(true);
+          })
+          .catch(() => {});
       } catch (err) {
         console.error("Student authorization failed:", err);
         setLoggedStudentId("");
-        router.push("/");
+        if (active) router.push("/");
       }
     }
 
-    verifyStudentSession();
+    void verifyStudentSession();
+    const unsubscribe = subscribeToAuthStateChanges(() => {
+      setLoggedStudentId("");
+      if (active) router.push("/");
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [router]);
 
   if (STUDENT_PORTAL_DISABLED) {
@@ -101,8 +126,55 @@ export default function StudentLayout({
     );
   }
 
+  const handleAcknowledgePolicies = async () => {
+    if (acknowledgingConsent) return;
+    setAcknowledgingConsent(true);
+    try {
+      await Promise.all([
+        db.recordMyConsent({ policyType: "privacy_notice", granted: true }),
+        db.recordMyConsent({ policyType: "terms_of_service", granted: true }),
+      ]);
+      setRequiresPolicyConsent(false);
+    } catch {
+      // Student can also review and acknowledge in Settings
+    } finally {
+      setAcknowledgingConsent(false);
+    }
+  };
+
   return (
     <AppShell role="student" studentId={verifiedStudentId} onSignOut={signOutSession}>
+      {requiresPolicyConsent && (
+        <div
+          role="region"
+          aria-label="Privacy and Terms Acknowledgement"
+          className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-4"
+        >
+          <p className="text-xs sm:text-sm text-foreground">
+            Please review and acknowledge our{" "}
+            <Link href="/privacy" className="font-bold text-primary underline">
+              Privacy Policy
+            </Link>{" "}
+            and{" "}
+            <Link href="/terms" className="font-bold text-primary underline">
+              Terms of Service
+            </Link>
+            . Optional analytics can be managed in{" "}
+            <Link href="/settings" className="font-bold text-primary underline">
+              Settings
+            </Link>
+            .
+          </p>
+          <button
+            type="button"
+            disabled={acknowledgingConsent}
+            onClick={handleAcknowledgePolicies}
+            className="rounded-xl bg-primary text-white px-4 py-2 text-xs font-bold hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {acknowledgingConsent ? "Recording..." : "Acknowledge Privacy & Terms"}
+          </button>
+        </div>
+      )}
       {children}
     </AppShell>
   );

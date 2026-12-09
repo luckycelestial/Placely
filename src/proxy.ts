@@ -1,12 +1,48 @@
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { applyAuthCookiesToResponse, resolveRequestAuth } from '@/modules/auth/server';
 
 /**
  * Next.js 16 Proxy Convention
  * Replaces deprecated middleware.ts
  */
-export function proxy(_request: NextRequest) {
-  const response = NextResponse.next();
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
+
+  if (supabaseUrl && supabaseKey) {
+    const supabase = createServerClient(supabaseUrl, supabaseKey, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => {
+            request.cookies.set(name, value);
+          });
+          response = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options);
+          });
+        },
+      },
+    });
+    await supabase.auth.getUser().catch(() => null);
+  }
+
+  if (!request.nextUrl.pathname.startsWith('/api/')) {
+    try {
+      const authResult = await resolveRequestAuth(request);
+      applyAuthCookiesToResponse(response, authResult);
+    } catch {
+      // Do not fail page navigation if auth refresh encounters a transient error
+    }
+  }
 
   // Security Headers
   response.headers.set('X-Frame-Options', 'SAMEORIGIN');

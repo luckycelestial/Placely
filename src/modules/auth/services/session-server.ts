@@ -1,4 +1,7 @@
 import "server-only";
+import crypto from "node:crypto";
+import { createClient, type User as SupabaseAuthUser } from "@supabase/supabase-js";
+import type { NextResponse } from "next/server";
 import { serverDb } from "@/infrastructure/database/server-db";
 import {
   findStudentIdByUserId,
@@ -9,8 +12,45 @@ import {
 import type { AuthenticatedUser } from "../types";
 
 export const AUTH_COOKIE_NAME = "placely-access-token";
+export const REFRESH_COOKIE_NAME = "placely-refresh-token";
 
-function extractCookieToken(req: Request, name: string): string | null {
+const DEFAULT_ACCESS_MAX_AGE_SECONDS = 60 * 60; // 1 hour (matches standard Supabase JWT expiry)
+const REFRESH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
+const RECENT_REFRESH_TTL_MS = 5_000;
+
+export interface RefreshedSessionTokens {
+  user: SupabaseAuthUser;
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
+export interface ResolvedRequestAuth {
+  authUser: AuthenticatedUser | null;
+  refreshedSession?: {
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+  };
+  clearCookies?: boolean;
+}
+
+const inflightRefreshes = new Map<string, Promise<RefreshedSessionTokens | null>>();
+const recentRefreshes = new Map<string, { result: RefreshedSessionTokens; expiresAt: number }>();
+
+function hashTokenKey(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function getSupabasePublicConfig(): { url: string; anonKey: string } | null {
+  const isProd = process.env.NODE_ENV === "production";
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || (isProd ? "" : "http://127.0.0.1:54321");
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  if (!url || !anonKey) return null;
+  return { url, anonKey };
+}
+
+export function extractCookieToken(req: Request, name: string): string | null {
   const cookieHeader = req.headers.get("cookie");
   if (!cookieHeader) return null;
   const parts = cookieHeader.split(";");
@@ -24,52 +64,215 @@ function extractCookieToken(req: Request, name: string): string | null {
   return null;
 }
 
+function getBaseCookieOptions(maxAge: number) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge,
+  };
+}
+
+export function setSessionCookiesOnResponse(
+  res: NextResponse,
+  tokens: { accessToken: string; refreshToken?: string; expiresIn?: number }
+) {
+  const accessMaxAge =
+    typeof tokens.expiresIn === "number" && tokens.expiresIn > 0
+      ? Math.floor(tokens.expiresIn)
+      : DEFAULT_ACCESS_MAX_AGE_SECONDS;
+
+  res.cookies.set(AUTH_COOKIE_NAME, tokens.accessToken, getBaseCookieOptions(accessMaxAge));
+
+  if (tokens.refreshToken) {
+    res.cookies.set(
+      REFRESH_COOKIE_NAME,
+      tokens.refreshToken,
+      getBaseCookieOptions(REFRESH_COOKIE_MAX_AGE_SECONDS)
+    );
+  }
+}
+
+export function clearSessionCookiesOnResponse(res: NextResponse) {
+  res.cookies.set(AUTH_COOKIE_NAME, "", getBaseCookieOptions(0));
+  res.cookies.set(REFRESH_COOKIE_NAME, "", getBaseCookieOptions(0));
+}
+
+export function applyAuthCookiesToResponse(
+  res: NextResponse,
+  authResult: ResolvedRequestAuth
+): NextResponse {
+  if (authResult.refreshedSession) {
+    setSessionCookiesOnResponse(res, authResult.refreshedSession);
+  } else if (authResult.clearCookies) {
+    clearSessionCookiesOnResponse(res);
+  }
+  return res;
+}
+
+async function resolveDbUserIdentity(user: SupabaseAuthUser): Promise<AuthenticatedUser> {
+  const dbUser =
+    (await findUserById(user.id)) ??
+    (user.email ? await findUserByEmail(user.email) : null);
+
+  const resolvedRole = mapDbRoleToUserRole(dbUser?.role);
+  let studentId: string | undefined;
+  if (resolvedRole === "student" && dbUser?.id) {
+    studentId = await findStudentIdByUserId(dbUser.id);
+  }
+
+  return {
+    id: dbUser?.id || user.id,
+    email: user.email || dbUser?.email,
+    role: resolvedRole,
+    studentId,
+  };
+}
+
+/**
+ * Refreshes a Supabase session using a refresh token with single-flight deduplication
+ * so concurrent requests with the same rotated token do not invalidate each other.
+ */
+export async function refreshSupabaseSession(
+  refreshToken: string
+): Promise<RefreshedSessionTokens | null> {
+  if (!refreshToken) return null;
+
+  const key = hashTokenKey(refreshToken);
+  const now = Date.now();
+  const cached = recentRefreshes.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.result;
+  }
+
+  const inflight = inflightRefreshes.get(key);
+  if (inflight) {
+    return inflight;
+  }
+
+  const refreshPromise = (async (): Promise<RefreshedSessionTokens | null> => {
+    const config = getSupabasePublicConfig();
+    if (!config) return null;
+
+    try {
+      const client = createClient(config.url, config.anonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      });
+
+      const { data, error } = await client.auth.refreshSession({
+        refresh_token: refreshToken,
+      });
+
+      if (error || !data.session || !data.user) {
+        return null;
+      }
+
+      const result: RefreshedSessionTokens = {
+        user: data.user,
+        accessToken: data.session.access_token,
+        refreshToken: data.session.refresh_token,
+        expiresIn: data.session.expires_in || DEFAULT_ACCESS_MAX_AGE_SECONDS,
+      };
+
+      recentRefreshes.set(key, {
+        result,
+        expiresAt: Date.now() + RECENT_REFRESH_TTL_MS,
+      });
+
+      // Prune expired entries opportunistically
+      for (const [k, entry] of recentRefreshes.entries()) {
+        if (entry.expiresAt <= Date.now()) {
+          recentRefreshes.delete(k);
+        }
+      }
+
+      return result;
+    } catch {
+      return null;
+    } finally {
+      inflightRefreshes.delete(key);
+    }
+  })();
+
+  inflightRefreshes.set(key, refreshPromise);
+  return refreshPromise;
+}
+
+/**
+ * Resolves the caller's verified identity from Authorization Bearer JWT or HttpOnly cookies.
+ * Automatically refreshes an expired/missing access token when a valid refresh token cookie exists.
+ */
+export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestAuth> {
+  const authHeader = req.headers.get("authorization");
+
+  // Explicit Bearer header takes precedence; do not fall back to cookies if it is invalid
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const bearerToken = authHeader.substring(7).trim();
+    if (!bearerToken) return { authUser: null };
+
+    try {
+      const {
+        data: { user },
+        error,
+      } = await serverDb.auth.getUser(bearerToken);
+      if (error || !user) {
+        return { authUser: null };
+      }
+      return { authUser: await resolveDbUserIdentity(user) };
+    } catch {
+      return { authUser: null };
+    }
+  }
+
+  const accessToken = extractCookieToken(req, AUTH_COOKIE_NAME) || "";
+  const refreshToken = extractCookieToken(req, REFRESH_COOKIE_NAME) || "";
+
+  if (!accessToken && !refreshToken) {
+    return { authUser: null };
+  }
+
+  if (accessToken) {
+    try {
+      const {
+        data: { user },
+        error,
+      } = await serverDb.auth.getUser(accessToken);
+      if (!error && user) {
+        return { authUser: await resolveDbUserIdentity(user) };
+      }
+    } catch {
+      // Fall through to refresh token attempt
+    }
+  }
+
+  if (refreshToken) {
+    const refreshed = await refreshSupabaseSession(refreshToken);
+    if (refreshed) {
+      const authUser = await resolveDbUserIdentity(refreshed.user);
+      return {
+        authUser,
+        refreshedSession: {
+          accessToken: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken,
+          expiresIn: refreshed.expiresIn,
+        },
+      };
+    }
+    return { authUser: null, clearCookies: true };
+  }
+
+  return { authUser: null, clearCookies: Boolean(accessToken) };
+}
+
 /**
  * Extracts and verifies the caller's Supabase Bearer JWT (from Authorization header
- * or HttpOnly cookie) and resolves their registered role and student profile from
- * public.users / public.students.
+ * or HttpOnly cookie) and resolves their registered role and student profile.
  */
 export async function getAuthenticatedUser(req: Request): Promise<AuthenticatedUser | null> {
-  const authHeader = req.headers.get("authorization");
-  let token = "";
-
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    token = authHeader.substring(7).trim();
-  } else {
-    token = extractCookieToken(req, AUTH_COOKIE_NAME) || "";
-  }
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const {
-      data: { user },
-      error,
-    } = await serverDb.auth.getUser(token);
-    if (error || !user) {
-      return null;
-    }
-
-    const dbUser =
-      (await findUserById(user.id)) ??
-      (user.email ? await findUserByEmail(user.email) : null);
-
-    const resolvedRole = mapDbRoleToUserRole(dbUser?.role);
-    let studentId: string | undefined;
-    if (resolvedRole === "student" && dbUser?.id) {
-      studentId = await findStudentIdByUserId(dbUser.id);
-    }
-
-    return {
-      id: dbUser?.id || user.id,
-      email: user.email || dbUser?.email,
-      role: resolvedRole,
-      studentId,
-    };
-  } catch (err) {
-    console.warn("[Auth Server] Failed to verify Supabase token:", err);
-    return null;
-  }
+  const resolved = await resolveRequestAuth(req);
+  return resolved.authUser;
 }

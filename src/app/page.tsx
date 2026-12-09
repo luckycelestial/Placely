@@ -170,18 +170,39 @@ export default function TenantEntryPage() {
           </div>
 
           <div className="flex items-center justify-between pt-4">
-            <button className="text-[10px] font-black uppercase tracking-widest text-muted hover:text-primary transition-colors">
+            <button
+              type="button"
+              onClick={() =>
+                toast.info("Use your institutional Google Workspace account with 'Continue with Google' above.")
+              }
+              className="text-[10px] font-black uppercase tracking-widest text-muted hover:text-primary transition-colors cursor-pointer"
+            >
               Enterprise SSO
             </button>
-            <button className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted hover:text-primary transition-colors">
+            <button
+              type="button"
+              onClick={() =>
+                toast.info("For account registration or sign-in help, contact your campus placement coordinator.")
+              }
+              className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted hover:text-primary transition-colors cursor-pointer"
+            >
               <LuCircleHelp size={14} />
               Help Center
             </button>
           </div>
         </div>
 
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-center opacity-40">
-          <p className="text-[9px] font-black uppercase tracking-[0.2em]">
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center space-y-2">
+          <div className="flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-widest text-muted">
+            <a href="/privacy" className="hover:text-primary transition-colors">
+              Privacy Policy
+            </a>
+            <span aria-hidden="true">•</span>
+            <a href="/terms" className="hover:text-primary transition-colors">
+              Terms of Service
+            </a>
+          </div>
+          <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-40">
             Powered by Placely Unified Infrastructure
           </p>
         </div>

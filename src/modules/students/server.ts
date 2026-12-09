@@ -24,6 +24,7 @@ export {
   flagStudent,
   updateStudentProfile,
   updateProfilePicture,
+  sanitizeStudentProfilePayload,
 } from './services/mutations-service';
 
 export {

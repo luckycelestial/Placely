@@ -58,40 +58,45 @@ export async function upsertSheetStudents(
     cgpa?: string | number | null;
   }>
 ) {
-  const results = [];
+  return prisma.$transaction(
+    async (tx) => {
+      const results = [];
 
-  for (const studentData of students) {
-    const { registerNumber, name, department, year, section, cgpa } = studentData;
-    if (!registerNumber) continue;
+      for (const studentData of students) {
+        const { registerNumber, name, department, year, section, cgpa } = studentData;
+        if (!registerNumber) continue;
 
-    const updateData: Prisma.StudentUpdateInput = {
-      name: name || undefined,
-      department: department || 'AI&DS',
-      year: Number(year) || 2027,
-      section: section || undefined,
-      cgpa: cgpa !== undefined && cgpa !== null ? Number(cgpa) : undefined,
-    };
+        const updateData: Prisma.StudentUpdateInput = {
+          name: name || undefined,
+          department: department || 'AI&DS',
+          year: Number(year) || 2027,
+          section: section || undefined,
+          cgpa: cgpa !== undefined && cgpa !== null ? Number(cgpa) : undefined,
+        };
 
-    const createData: Prisma.StudentCreateInput = {
-      registerNumber: String(registerNumber),
-      name: name || 'Sheet Student',
-      department: department || 'AI&DS',
-      year: Number(year) || 2027,
-      section: section || 'A',
-      cgpa: cgpa !== undefined && cgpa !== null ? Number(cgpa) : undefined,
-      placementStatus: 'unplaced',
-    };
+        const createData: Prisma.StudentCreateInput = {
+          registerNumber: String(registerNumber),
+          name: name || 'Sheet Student',
+          department: department || 'AI&DS',
+          year: Number(year) || 2027,
+          section: section || 'A',
+          cgpa: cgpa !== undefined && cgpa !== null ? Number(cgpa) : undefined,
+          placementStatus: 'unplaced',
+        };
 
-    const student = await prisma.student.upsert({
-      where: { registerNumber: String(registerNumber) },
-      update: updateData,
-      create: createData,
-    });
+        const student = await tx.student.upsert({
+          where: { registerNumber: String(registerNumber) },
+          update: updateData,
+          create: createData,
+        });
 
-    results.push(student);
-  }
+        results.push(student);
+      }
 
-  return results;
+      return results;
+    },
+    { timeout: 30_000 }
+  );
 }
 
 export async function createStudentAtomic(studentData: CreateStudentInput) {

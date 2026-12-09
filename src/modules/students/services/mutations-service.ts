@@ -201,16 +201,64 @@ export async function flagStudent(studentId: string, reason: string) {
   return { id: studentId, verification_status: 'rejected' };
 }
 
-export async function updateStudentProfile(studentId: string, profileData: Record<string, any>) {
+export const STUDENT_EDITABLE_PROFILE_FIELDS = new Set<string>([
+  'address',
+  'permanent_address',
+  'city',
+  'state',
+  'pincode',
+  'personal_email',
+  'phone',
+  'placement_interest',
+  'preferred_roles',
+  'preferred_locations',
+  'specializations',
+  'github_url',
+  'linkedin_url',
+  'portfolio_url',
+  'resume_url',
+  'notes',
+  'leetcode_count',
+  'leetcode_last_fetched',
+]);
+
+const STUDENT_PROFILE_KEY_ALIASES: Record<string, string> = {
+  personalEmail: 'personal_email',
+  leetcode: 'leetcode_count',
+};
+
+export function sanitizeStudentProfilePayload(rawPayload: unknown): Record<string, unknown> {
+  if (!rawPayload || typeof rawPayload !== 'object' || Array.isArray(rawPayload)) {
+    return {};
+  }
+  const sanitized: Record<string, unknown> = {};
+  for (const [rawKey, value] of Object.entries(rawPayload as Record<string, unknown>)) {
+    const normalizedKey = STUDENT_PROFILE_KEY_ALIASES[rawKey] ?? rawKey;
+    if (STUDENT_EDITABLE_PROFILE_FIELDS.has(normalizedKey)) {
+      sanitized[normalizedKey] = value;
+    }
+  }
+  return sanitized;
+}
+
+export async function updateStudentProfile(
+  studentId: string,
+  profileData: Record<string, any>,
+  options?: { isPrivilegedStaff?: boolean }
+) {
+  const effectiveData = options?.isPrivilegedStaff
+    ? profileData
+    : sanitizeStudentProfilePayload(profileData);
+
   const studentRecord = await prisma.student.findUnique({
     where: { id: studentId },
     select: { userId: true },
   });
 
   const userUpdates: Prisma.UserUpdateInput = {};
-  if (profileData.name) userUpdates.name = profileData.name;
-  if (profileData.email || profileData.college_email) {
-    userUpdates.email = String(profileData.email || profileData.college_email).trim().toLowerCase();
+  if (effectiveData.name) userUpdates.name = effectiveData.name;
+  if (effectiveData.email || effectiveData.college_email) {
+    userUpdates.email = String(effectiveData.email || effectiveData.college_email).trim().toLowerCase();
   }
   if (Object.keys(userUpdates).length > 0 && studentRecord?.userId) {
     await prisma.user.update({
@@ -220,46 +268,46 @@ export async function updateStudentProfile(studentId: string, profileData: Recor
   }
 
   const studentUpdates: Prisma.StudentUpdateInput = {};
-  if (profileData.name) studentUpdates.name = profileData.name;
-  if (profileData.department || profileData.dept) {
-    studentUpdates.department = profileData.department || profileData.dept;
+  if (effectiveData.name) studentUpdates.name = effectiveData.name;
+  if (effectiveData.department || effectiveData.dept) {
+    studentUpdates.department = effectiveData.department || effectiveData.dept;
   }
-  if (profileData.year) studentUpdates.year = parseInt(String(profileData.year), 10);
-  if (profileData.gender) studentUpdates.gender = profileData.gender;
-  if (profileData.date_of_birth !== undefined || profileData.dob !== undefined) {
-    const dobVal = profileData.date_of_birth !== undefined ? profileData.date_of_birth : profileData.dob;
+  if (effectiveData.year) studentUpdates.year = parseInt(String(effectiveData.year), 10);
+  if (effectiveData.gender) studentUpdates.gender = effectiveData.gender;
+  if (effectiveData.date_of_birth !== undefined || effectiveData.dob !== undefined) {
+    const dobVal = effectiveData.date_of_birth !== undefined ? effectiveData.date_of_birth : effectiveData.dob;
     studentUpdates.dateOfBirth = dobVal ? new Date(String(dobVal)) : null;
   }
-  if (profileData.roll_number !== undefined || profileData.rollNo !== undefined) {
+  if (effectiveData.roll_number !== undefined || effectiveData.rollNo !== undefined) {
     studentUpdates.rollNumber =
-      profileData.roll_number !== undefined ? profileData.roll_number : profileData.rollNo;
+      effectiveData.roll_number !== undefined ? effectiveData.roll_number : effectiveData.rollNo;
   }
-  if (profileData.register_number || profileData.regNo) {
-    studentUpdates.registerNumber = profileData.register_number || profileData.regNo;
+  if (effectiveData.register_number || effectiveData.regNo) {
+    studentUpdates.registerNumber = effectiveData.register_number || effectiveData.regNo;
   }
 
-  if (profileData.cgpa !== undefined) studentUpdates.cgpa = parseFloat(String(profileData.cgpa));
-  if (profileData.tenth_score !== undefined) {
-    studentUpdates.tenthScore = parseFloat(String(profileData.tenth_score)) || null;
+  if (effectiveData.cgpa !== undefined) studentUpdates.cgpa = parseFloat(String(effectiveData.cgpa));
+  if (effectiveData.tenth_score !== undefined) {
+    studentUpdates.tenthScore = parseFloat(String(effectiveData.tenth_score)) || null;
   }
-  if (profileData.twelfth_score !== undefined) {
-    studentUpdates.twelfthScore = parseFloat(String(profileData.twelfth_score)) || null;
+  if (effectiveData.twelfth_score !== undefined) {
+    studentUpdates.twelfthScore = parseFloat(String(effectiveData.twelfth_score)) || null;
   }
-  if (profileData.diploma_score !== undefined) {
-    studentUpdates.diplomaScore = profileData.diploma_score ? parseFloat(String(profileData.diploma_score)) : null;
+  if (effectiveData.diploma_score !== undefined) {
+    studentUpdates.diplomaScore = effectiveData.diploma_score ? parseFloat(String(effectiveData.diploma_score)) : null;
   }
-  if (profileData.active_arrears !== undefined) {
-    studentUpdates.activeArrears = parseInt(String(profileData.active_arrears), 10) || 0;
+  if (effectiveData.active_arrears !== undefined) {
+    studentUpdates.activeArrears = parseInt(String(effectiveData.active_arrears), 10) || 0;
   }
-  if (profileData.history_of_arrears !== undefined || profileData.history_of_backlogs !== undefined) {
+  if (effectiveData.history_of_arrears !== undefined || effectiveData.history_of_backlogs !== undefined) {
     studentUpdates.historyOfBacklogs = Boolean(
-      profileData.history_of_arrears ?? profileData.history_of_backlogs
+      effectiveData.history_of_arrears ?? effectiveData.history_of_backlogs
     );
   }
-  if (profileData.semester_cgpa !== undefined) {
-    studentUpdates.semesterCgpa = profileData.semester_cgpa as Prisma.InputJsonValue;
-    if (profileData.cgpa === undefined) {
-      const vals = Object.values(profileData.semester_cgpa as Record<string, number>)
+  if (effectiveData.semester_cgpa !== undefined) {
+    studentUpdates.semesterCgpa = effectiveData.semester_cgpa as Prisma.InputJsonValue;
+    if (effectiveData.cgpa === undefined) {
+      const vals = Object.values(effectiveData.semester_cgpa as Record<string, number>)
         .map(Number)
         .filter((v) => !isNaN(v) && v > 0);
       if (vals.length > 0) {
@@ -268,18 +316,18 @@ export async function updateStudentProfile(studentId: string, profileData: Recor
     }
   }
 
-  if (profileData.address !== undefined) studentUpdates.address = profileData.address;
-  if (profileData.permanent_address !== undefined) studentUpdates.permanentAddress = profileData.permanent_address;
-  if (profileData.city !== undefined) studentUpdates.city = profileData.city;
-  if (profileData.state !== undefined) studentUpdates.state = profileData.state;
-  if (profileData.pincode !== undefined) studentUpdates.pincode = profileData.pincode;
-  if (profileData.college_email !== undefined || profileData.email !== undefined) {
-    studentUpdates.collegeEmail = profileData.college_email || profileData.email;
+  if (effectiveData.address !== undefined) studentUpdates.address = effectiveData.address;
+  if (effectiveData.permanent_address !== undefined) studentUpdates.permanentAddress = effectiveData.permanent_address;
+  if (effectiveData.city !== undefined) studentUpdates.city = effectiveData.city;
+  if (effectiveData.state !== undefined) studentUpdates.state = effectiveData.state;
+  if (effectiveData.pincode !== undefined) studentUpdates.pincode = effectiveData.pincode;
+  if (effectiveData.college_email !== undefined || effectiveData.email !== undefined) {
+    studentUpdates.collegeEmail = effectiveData.college_email || effectiveData.email;
   }
-  if (profileData.personal_email !== undefined || profileData.personalEmail !== undefined) {
-    studentUpdates.personalEmail = profileData.personal_email || profileData.personalEmail;
+  if (effectiveData.personal_email !== undefined || effectiveData.personalEmail !== undefined) {
+    studentUpdates.personalEmail = effectiveData.personal_email || effectiveData.personalEmail;
   }
-  if (profileData.phone !== undefined) studentUpdates.phone = profileData.phone;
+  if (effectiveData.phone !== undefined) studentUpdates.phone = effectiveData.phone;
 
   if (Object.keys(studentUpdates).length > 0) {
     await prisma.student.update({
@@ -291,49 +339,49 @@ export async function updateStudentProfile(studentId: string, profileData: Recor
   const profileUpdates: Omit<Prisma.StudentProfileUncheckedCreateInput, 'studentId'> = {};
   let hasProfileChanges = false;
 
-  if (profileData.leetcode !== undefined || profileData.leetcode_count !== undefined) {
+  if (effectiveData.leetcode !== undefined || effectiveData.leetcode_count !== undefined) {
     profileUpdates.leetcodeCount =
-      parseInt(String(profileData.leetcode ?? profileData.leetcode_count), 10) || 0;
+      parseInt(String(effectiveData.leetcode ?? effectiveData.leetcode_count), 10) || 0;
     hasProfileChanges = true;
   }
-  if (profileData.specializations !== undefined) {
-    profileUpdates.specializations = parseSpecializations(profileData.specializations);
+  if (effectiveData.specializations !== undefined) {
+    profileUpdates.specializations = parseSpecializations(effectiveData.specializations);
     hasProfileChanges = true;
   }
-  if (profileData.linkedin_url !== undefined) {
-    profileUpdates.linkedinUrl = profileData.linkedin_url;
+  if (effectiveData.linkedin_url !== undefined) {
+    profileUpdates.linkedinUrl = effectiveData.linkedin_url;
     hasProfileChanges = true;
   }
-  if (profileData.github_url !== undefined) {
-    profileUpdates.githubUrl = profileData.github_url;
+  if (effectiveData.github_url !== undefined) {
+    profileUpdates.githubUrl = effectiveData.github_url;
     hasProfileChanges = true;
   }
-  if (profileData.portfolio_url !== undefined) {
-    profileUpdates.portfolioUrl = profileData.portfolio_url;
+  if (effectiveData.portfolio_url !== undefined) {
+    profileUpdates.portfolioUrl = effectiveData.portfolio_url;
     hasProfileChanges = true;
   }
-  if (profileData.resume_url !== undefined) {
-    profileUpdates.resumeUrl = profileData.resume_url;
+  if (effectiveData.resume_url !== undefined) {
+    profileUpdates.resumeUrl = effectiveData.resume_url;
     hasProfileChanges = true;
   }
-  if (profileData.notes !== undefined) {
-    profileUpdates.notes = profileData.notes;
+  if (effectiveData.notes !== undefined) {
+    profileUpdates.notes = effectiveData.notes;
     hasProfileChanges = true;
   }
-  if (profileData.placement_interest !== undefined) {
-    profileUpdates.placementInterest = profileData.placement_interest;
+  if (effectiveData.placement_interest !== undefined) {
+    profileUpdates.placementInterest = effectiveData.placement_interest;
     hasProfileChanges = true;
   }
-  if (profileData.preferred_roles !== undefined) {
-    profileUpdates.preferredRoles = profileData.preferred_roles as Prisma.InputJsonValue;
+  if (effectiveData.preferred_roles !== undefined) {
+    profileUpdates.preferredRoles = effectiveData.preferred_roles as Prisma.InputJsonValue;
     hasProfileChanges = true;
   }
-  if (profileData.preferred_locations !== undefined) {
-    profileUpdates.preferredLocations = profileData.preferred_locations as Prisma.InputJsonValue;
+  if (effectiveData.preferred_locations !== undefined) {
+    profileUpdates.preferredLocations = effectiveData.preferred_locations as Prisma.InputJsonValue;
     hasProfileChanges = true;
   }
-  if (profileData.placement_group !== undefined || profileData.work_mode_preference !== undefined) {
-    profileUpdates.workModePreference = profileData.placement_group ?? profileData.work_mode_preference;
+  if (effectiveData.placement_group !== undefined || effectiveData.work_mode_preference !== undefined) {
+    profileUpdates.workModePreference = effectiveData.placement_group ?? effectiveData.work_mode_preference;
     hasProfileChanges = true;
   }
 

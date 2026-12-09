@@ -94,15 +94,15 @@ export async function scanAndQueueDeadlineReminders(windowHours: number = 24) {
     return { checkedCount: 0, remindersQueued: 0 };
   }
 
-  let remindersQueued = 0;
-  for (const drive of drives) {
-    const hoursLeft = Math.round((new Date(drive.application_end).getTime() - now.getTime()) / (1000 * 60 * 60));
-    await enqueueJob('SEND_DEADLINE_REMINDER', {
-      driveId: drive.id,
-      hoursLeft: Math.max(1, hoursLeft),
-    });
-    remindersQueued++;
-  }
+  await Promise.all(
+    drives.map((drive) => {
+      const hoursLeft = Math.round((new Date(drive.application_end).getTime() - now.getTime()) / (1000 * 60 * 60));
+      return enqueueJob('SEND_DEADLINE_REMINDER', {
+        driveId: drive.id,
+        hoursLeft: Math.max(1, hoursLeft),
+      });
+    })
+  );
 
-  return { checkedCount: drives.length, remindersQueued };
+  return { checkedCount: drives.length, remindersQueued: drives.length };
 }

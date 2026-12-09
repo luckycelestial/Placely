@@ -1,4 +1,5 @@
 import "server-only";
+import { getOperationalMetricsSnapshot } from "@/shared/observability/metrics";
 import { fetchTableMetricsCounts } from "../repositories/settings-repo";
 import type { FreeTierQuotas } from "../types";
 
@@ -44,6 +45,7 @@ export async function getInfrastructureMetrics() {
       pending: pendingJobsCount,
       failed: failedJobsCount,
     },
+    runtime: getOperationalMetricsSnapshot(),
     quotas,
     costOptimizationRecommendations: [
       "Store all binary files (resumes, avatars) exclusively in Cloudflare R2 rather than DB bytea.",

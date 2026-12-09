@@ -22,6 +22,7 @@ import {
 import { getBatchList, getRomanYear } from "@/shared/utils/batch-utils";
 import { toast } from "sonner";
 import type { Stage } from "@/modules/applications";
+import { AdminErasureManager } from "@/modules/compliance/components/AdminErasureManager";
 
 const SECTIONS = [
   { id: "general", title: "General", icon: LuSettings, description: "College identity and basic info." },
@@ -30,6 +31,7 @@ const SECTIONS = [
   // { id: "policy", title: "Placement Policy", icon: LuBriefcase, description: "Rules, eligibility and thresholds." },
   { id: "roles", title: "Roles & Access", icon: LuShield, description: "Manage staff roles and permissions." },
   { id: "notifications", title: "Notifications", icon: LuBell, description: "Email and SMS templates." },
+  { id: "privacy", title: "Privacy & Erasure", icon: LuShield, description: "Review student data erasure requests." },
   { id: "security", title: "Security", icon: LuLock, description: "Authentication and session rules." }
 ];
 
@@ -38,15 +40,17 @@ export default function SettingsPage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [, setLoadingSettings] = useState(true);
   const [oneStudentOneJob, setOneStudentOneJob] = useState(false);
+  const [hideDriveCompanyIdentity, setHideDriveCompanyIdentity] = useState(false);
   const [defaultAtsStages, setDefaultAtsStages] = useState<Stage[]>([]);
   const [newStageInput, setNewStageInput] = useState("");
 
   useEffect(() => {
     async function load() {
       try {
-        const [sysData, policyVal, stagesVal] = await Promise.all([
+        const [sysData, policyVal, hideCompanyVal, stagesVal] = await Promise.all([
           getSystemSettings(),
           getSettingByKey<boolean>('one_student_one_job_policy', false),
+          getSettingByKey<boolean>('hide_drive_company_identity', false),
           getSettingByKey<Stage[]>('default_ats_stages', [
             { id: "applied", name: "Applied", color: "bg-slate-500" },
             { id: "shortlisted", name: "Shortlisted", color: "bg-blue-500" },
@@ -57,6 +61,7 @@ export default function SettingsPage() {
         ]);
         setIsCompleted(sysData.isAcademicYearCompleted);
         setOneStudentOneJob(policyVal);
+        setHideDriveCompanyIdentity(Boolean(hideCompanyVal));
         setDefaultAtsStages(stagesVal);
       } catch (err) {
         console.error(err);
@@ -119,6 +124,23 @@ export default function SettingsPage() {
     } catch (err) {
       console.error(err);
       toast.error("Failed to update policy");
+    }
+  };
+
+  const handleToggleHideDriveCompany = async () => {
+    const nextVal = !hideDriveCompanyIdentity;
+    setHideDriveCompanyIdentity(nextVal);
+    try {
+      await updateSettingByKey<boolean>('hide_drive_company_identity', nextVal);
+      toast.success(
+        nextVal
+          ? "Company names and logos are now hidden from students in Drives"
+          : "Company names and logos are now visible to students in Drives"
+      );
+    } catch (err) {
+      console.error(err);
+      setHideDriveCompanyIdentity(!nextVal);
+      toast.error("Failed to update drive visibility setting");
     }
   };
 
@@ -298,6 +320,44 @@ export default function SettingsPage() {
                     </p>
                   </div>
 
+                  {/* Student Drive Company Visibility */}
+                  <div className="p-6 rounded-2xl bg-background/80 border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <h4 className="text-sm font-black text-foreground">Hide Company Name &amp; Logo in Student Drives</h4>
+                        <span className={cn(
+                          "text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-lg border",
+                          hideDriveCompanyIdentity
+                            ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                            : "bg-surface text-muted border-border-subtle"
+                        )}>
+                          {hideDriveCompanyIdentity ? "Hidden" : "Visible"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted font-medium leading-relaxed">
+                        When enabled, students see &ldquo;Confidential Company&rdquo; and a generic icon instead of the partner company name and logo in the Drives section.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={hideDriveCompanyIdentity}
+                      aria-label="Hide company name and logo in student drives"
+                      onClick={handleToggleHideDriveCompany}
+                      className={cn(
+                        "w-14 h-7 rounded-full transition-colors relative shrink-0 cursor-pointer",
+                        hideDriveCompanyIdentity ? "bg-primary" : "bg-border-subtle"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow-sm transition-transform",
+                          hideDriveCompanyIdentity ? "translate-x-7" : "translate-x-0"
+                        )}
+                      />
+                    </button>
+                  </div>
+
                   {/* Batch Mapping Cards */}
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -457,8 +517,12 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {activeSection === "privacy" && (
+            <AdminErasureManager />
+          )}
+
           {/* Fallback for other sections */}
-          {activeSection !== "general" && activeSection !== "policy" && activeSection !== "groups" && (
+          {activeSection !== "general" && activeSection !== "policy" && activeSection !== "groups" && activeSection !== "privacy" && (
             <div className="bg-surface rounded-3xl border border-dashed border-border-subtle p-20 flex flex-col items-center justify-center text-center animate-in zoom-in duration-300">
                <div className="h-16 w-16 rounded-full bg-background flex items-center justify-center text-muted mb-6">
                  <LuSettings size={32} />

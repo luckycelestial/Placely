@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/infrastructure/database/prisma';
+import { AppError } from '@/shared/errors/api-error';
 import { enqueueJob } from '@/infrastructure/queue';
 import { resolveCanonicalStatus, parseDriveStages } from '../domain/stage-resolver';
 import { validateTransition } from '../domain/transition-rules';
@@ -99,7 +100,19 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
   let unchanged = false;
 
   await prisma.$transaction(async (tx) => {
-    // 1. Read application inside transaction to prevent TOCTOU race conditions
+    // 1. Lock the student row first (if present) to serialize concurrent offer/application transitions
+    const appMeta = await tx.application.findUnique({
+      where: { id: applicationId },
+      select: { studentId: true },
+    });
+    if (appMeta?.studentId) {
+      await tx.$executeRawUnsafe(
+        'SELECT id FROM public.students WHERE id = $1::uuid FOR UPDATE',
+        appMeta.studentId
+      );
+    }
+
+    // 2. Read authoritative application, drive, and student inside the locked transaction
     const app = await tx.application.findUnique({
       where: { id: applicationId },
       include: {
@@ -110,6 +123,9 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
             roleTitle: true,
             packageCtc: true,
             eligibilityRules: true,
+            status: true,
+            deletedAt: true,
+            driveEnd: true,
           },
         },
         student: {
@@ -121,30 +137,66 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
       },
     });
 
-    if (!app) {
-      throw new Error(`Application ${applicationId} not found.`);
+    if (!app || app.deletedAt) {
+      throw new AppError(`Application ${applicationId} not found.`, 404, 'APPLICATION_NOT_FOUND');
     }
 
     fromStage = app.currentStage || 'applied';
     fromStatus = (app.status || 'Applied') as CanonicalApplicationStatus;
 
-    // 2. Optimistic concurrency check if caller supplied expectedCurrentStage
+    // 3. Optimistic concurrency check if caller supplied expectedCurrentStage
     if (expectedCurrentStage && fromStage !== expectedCurrentStage) {
-      throw new Error(
-        `Concurrent update conflict: application moved to '${fromStage}' by another user (expected '${expectedCurrentStage}').`
+      throw new AppError(
+        `Concurrent update conflict: application moved to '${fromStage}' by another user (expected '${expectedCurrentStage}').`,
+        409,
+        'CONCURRENT_CONFLICT'
       );
     }
 
     const driveStages = parseDriveStages(app.drive);
     toStatus = resolveCanonicalStatus(targetStageId, driveStages);
 
-    // 3. Idempotent no-op guard (prevent duplicate timeline & duplicate notifications)
+    // 4. Student offer-acceptance specific guards (must happen before idempotent no-op)
+    if (toStatus === 'Accepted' && actorRole === 'student') {
+      if (fromStatus === 'Accepted') {
+        throw new AppError('This offer has already been accepted.', 409, 'OFFER_ALREADY_ACCEPTED');
+      }
+      if (
+        !app.drive ||
+        app.drive.deletedAt ||
+        ['cancelled', 'archived'].includes((app.drive.status || '').toLowerCase())
+      ) {
+        throw new AppError('Associated placement drive is no longer valid for offer acceptance.', 400, 'INVALID_DRIVE_STATE');
+      }
+      if (app.studentId && app.driveId) {
+        const offer = await tx.offer.findUnique({
+          where: { studentId_driveId: { studentId: app.studentId, driveId: app.driveId } },
+          select: { id: true, offerStatus: true, acceptanceStatus: true, deletedAt: true },
+        });
+        if (offer) {
+          if (offer.deletedAt) {
+            throw new AppError('Offer record not found.', 404, 'OFFER_NOT_FOUND');
+          }
+          if (['revoked', 'withdrawn', 'expired'].includes((offer.offerStatus || '').toLowerCase())) {
+            throw new AppError(`Offer cannot be accepted because its status is '${offer.offerStatus}'.`, 400, 'OFFER_NOT_VALID');
+          }
+          if (['declined', 'withdrawn'].includes((offer.acceptanceStatus || '').toLowerCase())) {
+            throw new AppError(`Offer cannot be accepted because it was '${offer.acceptanceStatus}'.`, 400, 'OFFER_NOT_VALID');
+          }
+          if (offer.acceptanceStatus === 'accepted') {
+            throw new AppError('This offer has already been accepted.', 409, 'OFFER_ALREADY_ACCEPTED');
+          }
+        }
+      }
+    }
+
+    // 5. Idempotent no-op guard (prevent duplicate timeline & duplicate notifications)
     if (fromStage === targetStageId && fromStatus === toStatus) {
       unchanged = true;
       return;
     }
 
-    // 4. Validate FSM transition rules
+    // 6. Validate FSM transition rules
     const validation = validateTransition(fromStatus, toStatus, {
       actorRole,
       force,
@@ -152,10 +204,14 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
     });
 
     if (!validation.allowed) {
-      throw new Error(validation.reason || `Transition from '${fromStatus}' to '${toStatus}' is forbidden.`);
+      throw new AppError(
+        validation.reason || `Transition from '${fromStatus}' to '${toStatus}' is forbidden.`,
+        400,
+        'INVALID_TRANSITION'
+      );
     }
 
-    // 5. Enforce active PlacementPolicy limits when accepting an additional offer (unless forced)
+    // 7. Enforce active PlacementPolicy limits when accepting an additional offer (unless forced)
     if (toStatus === 'Accepted' && app.studentId && !force) {
       const policy = await tx.placementPolicy.findFirst({
         where: { isActive: true },
@@ -179,8 +235,10 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
           const currentMaxCtc = Math.max(...acceptedOtherOffers.map((o) => Number(o.packageCtc)));
           const newCtc = parseFloat(String(app.drive.packageCtc || '0').replace(/[^0-9.]/g, '')) || 0;
           if (newCtc < currentMaxCtc * multiplier) {
-            throw new Error(
-              `Placement policy limit reached (${acceptedOtherOffers.length}/${policy.maxOffersAllowed} accepted offers; upgrade requires CTC >= ${(currentMaxCtc * multiplier).toFixed(2)} LPA).`
+            throw new AppError(
+              `Placement policy limit reached (${acceptedOtherOffers.length}/${policy.maxOffersAllowed} accepted offers; upgrade requires CTC >= ${(currentMaxCtc * multiplier).toFixed(2)} LPA).`,
+              403,
+              'POLICY_LIMIT_REACHED'
             );
           }
         }
@@ -246,12 +304,13 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
             },
           });
           offerCreated = true;
-        } else if (existingOffer.offerStatus === 'revoked') {
+        } else if (existingOffer.offerStatus === 'revoked' || existingOffer.acceptanceStatus === 'accepted') {
           await tx.offer.update({
             where: { id: existingOffer.id },
             data: {
               offerStatus: 'offered',
               acceptanceStatus: 'pending',
+              joiningStatus: 'pending',
               applicationId: app.id,
               updatedAt: new Date(),
             },
@@ -272,7 +331,7 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
             data: {
               acceptanceStatus: 'accepted',
               offerStatus: 'accepted',
-              joiningStatus: toStatus === 'Joined' ? 'joined' : existingOffer.joiningStatus,
+              joiningStatus: toStatus === 'Joined' ? 'joined' : 'pending',
               updatedAt: new Date(),
             },
           });

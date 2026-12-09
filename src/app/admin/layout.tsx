@@ -3,7 +3,12 @@
 import { AppShell } from "@/shared/components/layout/app-shell";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthSession, signOutSession } from "@/modules/auth";
+import {
+  getAuthSession,
+  signOutSession,
+  subscribeToAuthStateChanges,
+  syncAuthSessionCookies,
+} from "@/modules/auth";
 import { authenticatedFetch } from "@/shared/api-client";
 
 export default function AdminLayout({
@@ -15,38 +20,48 @@ export default function AdminLayout({
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function checkAdmin() {
       try {
         const { data: { session } } = await getAuthSession();
-        if (!session?.access_token) {
-          router.push("/");
-          return;
+        if (session?.access_token && session?.refresh_token) {
+          void syncAuthSessionCookies(session).catch(() => {});
         }
 
-        const res = await authenticatedFetch("/api/auth/session", {
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-          },
-        });
+        const res = await authenticatedFetch(
+          "/api/auth/session",
+          session?.access_token
+            ? { headers: { Authorization: `Bearer ${session.access_token}` } }
+            : undefined
+        );
         if (!res.ok) {
-          router.push("/");
+          if (active) router.push("/");
           return;
         }
 
         const profile = await res.json();
         if (!profile.authenticated || (profile.role !== "admin" && profile.role !== "staff")) {
-          router.push("/");
+          if (active) router.push("/");
           return;
         }
 
-        setIsAdmin(true);
+        if (active) setIsAdmin(true);
       } catch (err) {
         console.error("Admin authorization failed:", err);
-        router.push("/");
+        if (active) router.push("/");
       }
     }
 
-    checkAdmin();
+    void checkAdmin();
+    const unsubscribe = subscribeToAuthStateChanges(() => {
+      if (active) router.push("/");
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [router]);
 
   if (isAdmin === null) {

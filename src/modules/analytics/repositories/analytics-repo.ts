@@ -9,7 +9,11 @@ export async function findDashboardCountsAndOffers() {
       prisma.jobDrive.count(),
       prisma.offer.count(),
       prisma.student.count({ where: { placementStatus: 'placed' } }),
-      prisma.offer.findMany({ select: { packageCtc: true } }),
+      prisma.offer.findMany({
+        select: { packageCtc: true },
+        orderBy: { createdAt: 'desc' },
+        take: 5000,
+      }),
     ]);
 
   return {
@@ -43,6 +47,8 @@ export async function findApplicationStatuses(driveId?: string) {
   return prisma.application.findMany({
     where: driveId && driveId !== 'All' ? { driveId } : undefined,
     select: { status: true },
+    orderBy: { appliedAt: 'desc' },
+    take: 5000,
   });
 }
 
@@ -200,21 +206,53 @@ export async function findStudentReportRecord(studentId: string) {
   };
 }
 
-export async function findLeaderboardDataset() {
-  const [students, profiles, projects, offers, applications] = await Promise.all([
-    prisma.student.findMany({
-      select: { id: true, name: true, department: true, year: true },
-    }),
+export async function findLeaderboardDataset(options?: {
+  limit?: number;
+  offset?: number;
+  department?: string;
+  year?: number;
+}) {
+  const limit = Math.min(Math.max(1, options?.limit ?? 500), 1000);
+  const offset = Math.max(0, options?.offset ?? 0);
+
+  const students = await prisma.student.findMany({
+    where: {
+      deletedAt: null,
+      ...(options?.department ? { department: options.department } : {}),
+      ...(options?.year ? { year: options.year } : {}),
+    },
+    select: { id: true, name: true, department: true, year: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: limit,
+    skip: offset,
+  });
+
+  const studentIds = students.map((s) => s.id);
+  if (studentIds.length === 0) {
+    return {
+      students: [],
+      profiles: [],
+      projects: [],
+      offers: [],
+      applications: [],
+    };
+  }
+
+  const [profiles, projects, offers, applications] = await Promise.all([
     prisma.studentProfile.findMany({
+      where: { studentId: { in: studentIds } },
       select: { studentId: true, leetcodeCount: true },
     }),
     prisma.studentProject.findMany({
+      where: { studentId: { in: studentIds } },
       select: { studentId: true },
     }),
     prisma.offer.findMany({
+      where: { studentId: { in: studentIds } },
       select: { studentId: true, acceptanceStatus: true },
     }),
     prisma.application.findMany({
+      where: { studentId: { in: studentIds }, deletedAt: null },
       select: { studentId: true },
     }),
   ]);

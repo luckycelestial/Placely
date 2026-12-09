@@ -1,17 +1,26 @@
 import { NextResponse } from 'next/server';
 import { handleApiError } from '@/shared/errors/api-error';
-import { getAuthenticatedUser } from '@/modules/auth/server';
+import {
+  applyAuthCookiesToResponse,
+  resolveRequestAuth,
+  type ResolvedRequestAuth,
+} from '@/modules/auth/server';
 import { listStudentDirectory } from '@/modules/students/server';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
+  let authResult: ResolvedRequestAuth | null = null;
   try {
-    const authUser = await getAuthenticatedUser(req);
+    authResult = await resolveRequestAuth(req);
+    const { authUser } = authResult;
     if (!authUser || (authUser.role !== 'admin' && authUser.role !== 'staff')) {
-      return NextResponse.json(
-        { error: 'Forbidden: Admin authorization required to query student directory.' },
-        { status: 403 }
+      return applyAuthCookiesToResponse(
+        NextResponse.json(
+          { error: 'Forbidden: Admin authorization required to query student directory.' },
+          { status: 403 }
+        ),
+        authResult
       );
     }
 
@@ -19,8 +28,9 @@ export async function GET(req: Request) {
     const limit = Math.min(parseInt(searchParams.get('limit') || '30', 10), 100);
     const data = await listStudentDirectory(limit);
 
-    return NextResponse.json({ success: true, data });
+    return applyAuthCookiesToResponse(NextResponse.json({ success: true, data }), authResult);
   } catch (error: unknown) {
-    return handleApiError(error, 'Students Directory Error', { data: [] });
+    const res = handleApiError(error, 'Students Directory Error', { data: [] });
+    return authResult ? applyAuthCookiesToResponse(res, authResult) : res;
   }
 }

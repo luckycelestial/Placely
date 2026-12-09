@@ -31,7 +31,11 @@ export default function AuthCallbackPage() {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: session.access_token }),
+          body: JSON.stringify({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token,
+            expires_in: session.expires_in,
+          }),
         });
         const profile = await res.json();
 

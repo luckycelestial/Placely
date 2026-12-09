@@ -1,3 +1,5 @@
+import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
+
 export interface SystemSettings {
   isAcademicYearCompleted: boolean;
   updated_at?: string;
@@ -67,7 +69,7 @@ export const DEFAULT_CUSTOM_GROUPS: CustomGroup[] = [
     id: "departments",
     name: "Departments",
     type: "admin_assigned",
-    options: ["CSE", "ECE", "EEE", "MECH", "CIVIL", "IT"],
+    options: [...DEFAULT_DEPARTMENTS],
   },
   {
     id: "batches",

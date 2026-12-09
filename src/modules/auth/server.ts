@@ -1,6 +1,16 @@
 import "server-only";
 
-export { AUTH_COOKIE_NAME, getAuthenticatedUser } from "./services/session-server";
+export {
+  AUTH_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
+  extractCookieToken,
+  getAuthenticatedUser,
+  resolveRequestAuth,
+  applyAuthCookiesToResponse,
+  setSessionCookiesOnResponse,
+  clearSessionCookiesOnResponse,
+  type ResolvedRequestAuth,
+} from "./services/session-server";
 export {
   findUserById,
   findUserByEmail,

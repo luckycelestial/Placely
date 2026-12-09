@@ -2,6 +2,7 @@ import 'server-only';
 import type { Company, DriveTemplate, JobDrive, Prisma } from '@prisma/client';
 import { prisma } from '@/infrastructure/database/prisma';
 import { DEFAULT_DEPARTMENTS } from '@/shared/constants/departments';
+import { getSettingByKey } from '@/modules/administration/server';
 import {
   deleteDriveAtomic,
   deleteCompanyAtomic,
@@ -76,7 +77,12 @@ export async function getDrives(options: {
   excludeCompleted?: boolean;
   type?: string;
   batch?: string;
+  maskCompanyForStudent?: boolean;
 } = {}) {
+  const hideCompanyIdentity = options.maskCompanyForStudent
+    ? await getSettingByKey<boolean>('hide_drive_company_identity', false)
+    : false;
+
   const where: Prisma.JobDriveWhereInput = {};
 
   if (options.status && options.status !== 'All') {
@@ -95,11 +101,16 @@ export async function getDrives(options: {
 
   if (options.search && options.search.trim() !== '') {
     const q = options.search.trim();
-    where.OR = [
-      { title: { contains: q, mode: 'insensitive' } },
-      { roleTitle: { contains: q, mode: 'insensitive' } },
-      { company: { name: { contains: q, mode: 'insensitive' } } },
-    ];
+    where.OR = hideCompanyIdentity
+      ? [
+          { title: { contains: q, mode: 'insensitive' } },
+          { roleTitle: { contains: q, mode: 'insensitive' } },
+        ]
+      : [
+          { title: { contains: q, mode: 'insensitive' } },
+          { roleTitle: { contains: q, mode: 'insensitive' } },
+          { company: { name: { contains: q, mode: 'insensitive' } } },
+        ];
   }
 
   const rows = await prisma.jobDrive.findMany({
@@ -119,17 +130,33 @@ export async function getDrives(options: {
     orderBy: { createdAt: 'desc' },
   });
 
-  return rows.map((d) => ({
-    ...mapDriveToSnake(d),
-    companies: d.company
-      ? {
-          name: d.company.name,
-          logo_url: d.company.logoUrl,
-          theme_color: d.company.themeColor,
-        }
-      : null,
-    applications: [{ count: d._count.applications }],
-  }));
+  return rows.map((d) => {
+    const base = mapDriveToSnake(d);
+    if (hideCompanyIdentity) {
+      return {
+        ...base,
+        company_name: 'Confidential Company',
+        company_logo: null,
+        companies: {
+          name: 'Confidential Company',
+          logo_url: null,
+          theme_color: null,
+        },
+        applications: [{ count: d._count.applications }],
+      };
+    }
+    return {
+      ...base,
+      companies: d.company
+        ? {
+            name: d.company.name,
+            logo_url: d.company.logoUrl,
+            theme_color: d.company.themeColor,
+          }
+        : null,
+      applications: [{ count: d._count.applications }],
+    };
+  });
 }
 
 export async function getCompanies(options: { search?: string } = {}) {

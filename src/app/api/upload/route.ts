@@ -10,7 +10,12 @@ import {
   deleteStudentFile,
   type StorageCategory,
 } from "@/infrastructure/storage";
-import { getAuthenticatedUser, isPrivilegedStaffRole } from "@/modules/auth/server";
+import {
+  applyAuthCookiesToResponse,
+  isPrivilegedStaffRole,
+  resolveRequestAuth,
+  type ResolvedRequestAuth,
+} from "@/modules/auth/server";
 import { handleApiError } from "@/shared/errors/api-error";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
 
@@ -43,21 +48,26 @@ async function verifyFileAccessAndOwnership(params: {
   userId: string;
   role: string;
   studentId?: string;
-}): Promise<{ allowed: boolean; studentId: string | null }> {
+}): Promise<{ allowed: boolean; studentId: string | null; isVerified?: boolean }> {
   const { fileId, userId, role, studentId } = params;
 
   const doc = await prisma.studentDocument.findFirst({
     where: {
       OR: [{ driveFileId: fileId }, { storagePath: fileId }],
     },
-    select: { id: true, studentId: true },
+    select: { id: true, studentId: true, verificationStatus: true },
   });
 
   if (doc) {
+    const isVerified = doc.verificationStatus === "verified";
     if (isPrivilegedStaffRole(role as "admin" | "staff" | "student" | "guest")) {
-      return { allowed: true, studentId: doc.studentId };
+      return { allowed: true, studentId: doc.studentId, isVerified };
     }
-    return { allowed: Boolean(studentId && doc.studentId === studentId), studentId: doc.studentId };
+    return {
+      allowed: Boolean(studentId && doc.studentId === studentId),
+      studentId: doc.studentId,
+      isVerified,
+    };
   }
 
   // Check avatar or profile resume references stored in DB
@@ -97,16 +107,20 @@ async function verifyFileAccessAndOwnership(params: {
 }
 
 export async function POST(req: NextRequest) {
+  let authResult: ResolvedRequestAuth | null = null;
+  const withAuthCookies = (res: NextResponse): NextResponse =>
+    authResult ? applyAuthCookiesToResponse(res, authResult) : res;
   try {
     const rl = checkRateLimit({ key: `upload-post:${getClientIp(req)}`, limit: 30, windowMs: 60_000 });
     if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
 
-    const authUser = await getAuthenticatedUser(req);
+    authResult = await resolveRequestAuth(req);
+    const { authUser } = authResult;
     if (!authUser) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "Unauthorized: Authentication required to upload files." },
         { status: 401 }
-      );
+      ));
     }
 
     const formData = await req.formData();
@@ -189,10 +203,16 @@ export async function POST(req: NextRequest) {
         studentId: authUser.studentId,
       });
       if (!ownership.allowed) {
-        return NextResponse.json(
+        return withAuthCookies(NextResponse.json(
           { error: "Forbidden: You do not have permission to replace this file." },
           { status: 403 }
-        );
+        ));
+      }
+      if (ownership.isVerified && !isPrivilegedStaffRole(authUser.role)) {
+        return withAuthCookies(NextResponse.json(
+          { error: "Forbidden: Verified documents cannot be replaced by students." },
+          { status: 403 }
+        ));
       }
     }
 
@@ -234,7 +254,7 @@ export async function POST(req: NextRequest) {
 
     const downloadUrl = `/api/upload?fileId=${encodeURIComponent(uploaded.driveFileId)}`;
 
-    return NextResponse.json({
+    return withAuthCookies(NextResponse.json({
       success: true,
       url: downloadUrl,
       key: uploaded.driveFileId,
@@ -246,23 +266,27 @@ export async function POST(req: NextRequest) {
       size: uploaded.fileSize,
       category: uploaded.category,
       storageProvider: "google_drive",
-    });
+    }));
   } catch (error: unknown) {
-    return handleApiError(error, "Google Drive Upload Error");
+    return withAuthCookies(handleApiError(error, "Google Drive Upload Error"));
   }
 }
 
 export async function GET(req: NextRequest) {
+  let authResult: ResolvedRequestAuth | null = null;
+  const withAuthCookies = (res: NextResponse): NextResponse =>
+    authResult ? applyAuthCookiesToResponse(res, authResult) : res;
   try {
     const rl = checkRateLimit({ key: `upload-get:${getClientIp(req)}`, limit: 120, windowMs: 60_000 });
     if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
 
-    const authUser = await getAuthenticatedUser(req);
+    authResult = await resolveRequestAuth(req);
+    const { authUser } = authResult;
     if (!authUser) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "Unauthorized: Authentication required." },
         { status: 401 }
-      );
+      ));
     }
 
     const { searchParams } = new URL(req.url);
@@ -296,7 +320,7 @@ export async function GET(req: NextRequest) {
     const disposition = asAttachment ? "attachment" : "inline";
     const safeName = sanitizeHeaderFilename(metadata.name || "document");
 
-    return new NextResponse(webStream, {
+    return withAuthCookies(new NextResponse(webStream, {
       status: 200,
       headers: {
         "Content-Type": metadata.mimeType || "application/octet-stream",
@@ -304,23 +328,27 @@ export async function GET(req: NextRequest) {
         "Cache-Control": "private, no-store, max-age=0",
         "X-Content-Type-Options": "nosniff",
       },
-    });
+    }));
   } catch (error: unknown) {
-    return handleApiError(error, "Google Drive Download Error");
+    return withAuthCookies(handleApiError(error, "Google Drive Download Error"));
   }
 }
 
 export async function DELETE(req: NextRequest) {
+  let authResult: ResolvedRequestAuth | null = null;
+  const withAuthCookies = (res: NextResponse): NextResponse =>
+    authResult ? applyAuthCookiesToResponse(res, authResult) : res;
   try {
     const rl = checkRateLimit({ key: `upload-del:${getClientIp(req)}`, limit: 30, windowMs: 60_000 });
     if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
 
-    const authUser = await getAuthenticatedUser(req);
+    authResult = await resolveRequestAuth(req);
+    const { authUser } = authResult;
     if (!authUser) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "Unauthorized: Authentication required." },
         { status: 401 }
-      );
+      ));
     }
 
     const { searchParams } = new URL(req.url);
@@ -342,10 +370,16 @@ export async function DELETE(req: NextRequest) {
     });
 
     if (!access.allowed) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "Forbidden: You do not have permission to delete this file." },
         { status: 403 }
-      );
+      ));
+    }
+    if (access.isVerified && !isPrivilegedStaffRole(authUser.role)) {
+      return withAuthCookies(NextResponse.json(
+        { error: "Forbidden: Verified documents cannot be deleted by students." },
+        { status: 403 }
+      ));
     }
 
     await deleteStudentFile(fileId);
@@ -360,8 +394,8 @@ export async function DELETE(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, key: fileId, driveFileId: fileId });
+    return withAuthCookies(NextResponse.json({ success: true, key: fileId, driveFileId: fileId }));
   } catch (error: unknown) {
-    return handleApiError(error, "Google Drive Delete Error");
+    return withAuthCookies(handleApiError(error, "Google Drive Delete Error"));
   }
 }

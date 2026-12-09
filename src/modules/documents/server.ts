@@ -22,4 +22,5 @@ export {
   adminDeleteDocumentGroup,
   adminBroadcastDocumentRequest,
   adminUpdateDocumentRequest,
+  stripDocumentVerificationMetadata,
 } from './services/document-service';

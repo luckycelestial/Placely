@@ -1,7 +1,50 @@
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/infrastructure/database/supabase-browser";
 
 export async function getAuthSession() {
   return supabase.auth.getSession();
+}
+
+export async function syncAuthSessionCookies(
+  session: Pick<Session, "access_token" | "refresh_token" | "expires_in">
+) {
+  if (typeof window === "undefined") return null;
+  return fetch("/api/auth/session", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+      expires_in: session.expires_in,
+    }),
+  });
+}
+
+export function subscribeToAuthStateChanges(
+  onSignedOut?: () => void
+): () => void {
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((event, session) => {
+    if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && session?.access_token) {
+      void syncAuthSessionCookies(session).catch(() => {});
+    } else if (event === "SIGNED_OUT") {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("placely-auth-token");
+        localStorage.removeItem("active_student_id");
+        void fetch("/api/auth/session", {
+          method: "DELETE",
+          credentials: "same-origin",
+        }).catch(() => {});
+      }
+      onSignedOut?.();
+    }
+  });
+
+  return () => {
+    subscription.unsubscribe();
+  };
 }
 
 export async function signInWithGoogleOAuth(redirectTo: string) {

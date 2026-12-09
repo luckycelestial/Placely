@@ -316,12 +316,9 @@ export default function ProgressPage() {
   const executeAcceptOffer = async (app: any) => {
     try {
       const studentId = getActiveStudentId();
-      const companyId = app.offer?.companyId || "";
       const driveId = app.driveId;
-      const roleTitle = app.role;
-      const packageCtc = app.ctc;
 
-      await db.acceptOffer(studentId, driveId, companyId, roleTitle, packageCtc, app.id);
+      await db.acceptOffer(studentId, driveId);
 
       setAcceptedOffers((prev) => ({ ...prev, [app.id]: true }));
       setActiveCount((prev) => Math.max(0, prev - 1));
@@ -348,9 +345,9 @@ export default function ProgressPage() {
       );
 
       toast.success("Offer Accepted Successfully! Placement Lock activated.");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to accept offer:", err);
-      toast.error("Failed to accept offer. Please try again.");
+      toast.error(err?.message || "Failed to accept offer. Please try again.");
     }
   };
 

@@ -16,8 +16,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { db, formatRelativeTime } from "@/shared/api-client";
 import { cn } from "@/shared/utils/cn";
 import { createPortal } from "react-dom";
-import { DesignToggle } from "./design-toggle";
-import { TypographyToggle } from "./typography-toggle";
 import type { PortalRole } from "./app-sidebar";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -175,9 +173,6 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <DesignToggle />
-          <TypographyToggle />
-
           <div className="relative">
             <button
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}

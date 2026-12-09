@@ -38,8 +38,17 @@ export function SearchableSelect({
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   const isDropdownOpen = isOpen && !disabled;
@@ -53,6 +62,8 @@ export function SearchableSelect({
       <button
         type="button"
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={isDropdownOpen}
         onClick={() => setIsOpen(prev => !prev)}
         className={cn(
           "w-full flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 hover:border-primary/50 transition-colors truncate",
@@ -79,7 +90,7 @@ export function SearchableSelect({
             />
           </div>
           
-          <div className="overflow-y-auto no-scrollbar flex-1 p-1 bg-surface">
+          <div role="listbox" className="overflow-y-auto no-scrollbar flex-1 p-1 bg-surface">
             {filteredOptions.length === 0 ? (
               <div className="py-4 text-center text-xs text-muted">
                 No results found
@@ -89,6 +100,8 @@ export function SearchableSelect({
                 <button
                   key={option.value}
                   type="button"
+                  role="option"
+                  aria-selected={option.value === value}
                   onClick={() => {
                     onChange(option.value);
                     setIsOpen(false);

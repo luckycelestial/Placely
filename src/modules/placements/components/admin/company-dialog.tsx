@@ -89,7 +89,17 @@ export default function CompanyDialog({ isOpen, onClose, onSuccess, company }: C
     }
   }, [isOpen, company, reset]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !loading) onClose();
+    };
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [isOpen, loading, onClose]);
+
   const onFormSubmit = async (data: CompanyFormValues) => {
+    if (loading) return;
     setLoading(true);
     try {
       if (company) {
@@ -114,14 +124,21 @@ export default function CompanyDialog({ isOpen, onClose, onSuccess, company }: C
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-      <div className="bg-surface w-full max-w-xl max-h-[90vh] rounded-[32px] border border-border-subtle shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 slide-in-from-bottom-8 duration-300">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="company-dialog-title"
+        className="bg-surface w-full max-w-xl max-h-[90vh] rounded-[32px] border border-border-subtle shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 slide-in-from-bottom-8 duration-300"
+      >
         {/* Header */}
         <div className="px-8 py-6 border-b border-border-subtle flex items-center justify-between bg-background/50 shrink-0">
           <div>
-            <h2 className="text-xl font-black tracking-tight">{company ? "Edit Company Profile" : "Register New Company"}</h2>
+            <h2 id="company-dialog-title" className="text-xl font-black tracking-tight">{company ? "Edit Company Profile" : "Register New Company"}</h2>
             <p className="text-xs font-bold text-muted uppercase tracking-widest mt-1">Corporate Partnership Management</p>
           </div>
-          <button 
+          <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             className="h-10 w-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center hover:bg-background transition-colors shadow-sm"
           >

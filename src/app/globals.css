@@ -603,19 +603,19 @@ html, body {
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-button bg-primary px-8 py-4 text-sm font-bold text-white shadow-tactile transition-all hover:scale-[1.02] hover:bg-primary-dark active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-dark active:scale-[0.99] cursor-pointer;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-button border-2 border-border-subtle bg-surface px-8 py-4 text-sm font-bold text-foreground transition-all hover:bg-background active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface px-6 py-3 text-sm font-bold text-foreground transition-colors hover:bg-background active:scale-[0.99] cursor-pointer;
   }
 
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-button border-2 border-primary bg-transparent px-8 py-4 text-sm font-bold text-primary transition-all hover:bg-primary/5 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-primary bg-transparent px-6 py-3 text-sm font-bold text-primary transition-colors hover:bg-primary/5 active:scale-[0.99] cursor-pointer;
   }
 
   .btn-ink {
-    @apply inline-flex items-center justify-center gap-2 rounded-button bg-foreground px-8 py-4 text-sm font-bold text-background transition-all hover:opacity-90 active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-foreground px-6 py-3 text-sm font-bold text-background transition-colors hover:opacity-90 active:scale-[0.99] cursor-pointer;
   }
 
   .nav-link {
@@ -740,4 +740,21 @@ option {
   color: var(--color-foreground);
   font-family: var(--font-sans);
   padding: 12px;
+}
+
+/* Accessibility: Visible keyboard focus & reduced motion */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

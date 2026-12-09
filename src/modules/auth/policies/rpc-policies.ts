@@ -1,5 +1,7 @@
 import "server-only";
 import { isPrivilegedStaffRole, type AuthenticatedUser } from "../types";
+import { sanitizeStudentProfilePayload } from "@/modules/students/server";
+import { stripDocumentVerificationMetadata } from "@/modules/documents/server";
 
 export const BOT_PROTECTED_ACTIONS: Record<string, string> = {
   applyToDrive: "job_apply",
@@ -43,6 +45,7 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
           "departments",
           "custom_groups",
           "deleted_default_documents",
+          "hide_drive_company_identity",
         ]);
 
         if (isPrivilegedStaffRole(user.role)) {
@@ -59,7 +62,16 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     getStudents: { role: "staff" },
 
     // ── Authenticated / Student-Safe Actions ──
-    getDrives: { role: "authenticated" },
+    getDrives: {
+      role: "authenticated",
+      sanitizeArgs: (user, args) => {
+        if (user.role === "student") {
+          const opts = args[0] && typeof args[0] === "object" ? (args[0] as Record<string, unknown>) : {};
+          return [{ ...opts, maskCompanyForStudent: true }];
+        }
+        return args;
+      },
+    },
     getCompanies: { role: "authenticated" },
     getDistinctBatches: { role: "authenticated" },
     getDistinctDepartments: { role: "authenticated" },
@@ -68,31 +80,67 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     getNoticesAll: { role: "authenticated" },
     getEvents: { role: "authenticated" },
     getEventsAll: { role: "authenticated" },
-    getNoticeRsvps: { role: "authenticated" },
-    getLeaderboardData: { role: "authenticated" },
-    getRecentActivity: { role: "authenticated" },
-    logAudit: { role: "authenticated" },
+    getNoticeRsvps: { role: "staff" },
+    getLeaderboardData: {
+      role: "authenticated",
+      sanitizeArgs: (user, args) => {
+        const raw =
+          args[0] && typeof args[0] === "object"
+            ? (args[0] as Record<string, unknown>)
+            : {};
+        const safeOpts = {
+          limit: typeof raw.limit === "number" ? raw.limit : undefined,
+          offset: typeof raw.offset === "number" ? raw.offset : undefined,
+          department: typeof raw.department === "string" ? raw.department : undefined,
+          year: typeof raw.year === "number" ? raw.year : undefined,
+        };
+        if (!isPrivilegedStaffRole(user.role)) {
+          return [{ ...safeOpts, viewerRole: "student", viewerStudentId: user.studentId }];
+        }
+        return [safeOpts];
+      },
+    },
+    getRecentActivity: { role: "staff" },
+    logAudit: {
+      role: "staff",
+      sanitizeArgs: (user, args) => {
+        const raw = args[0] && typeof args[0] === "object" && !Array.isArray(args[0])
+          ? (args[0] as Record<string, unknown>)
+          : {};
+        const sanitizedPayload: Record<string, unknown> = {
+          action: raw.action,
+          entity_type: raw.entity_type ?? raw.resource,
+          entity_id: raw.entity_id ?? raw.resource_id,
+          new_data_json: raw.new_data_json ?? raw.details,
+        };
+        return [sanitizedPayload, user.id];
+      },
+    },
     validatePlacementFormResponses: { role: "authenticated" },
     evaluateStudentEligibility: { role: "authenticated" },
 
     // ── Student-Scoped Operations with Strict Ownership ──
     applyToDrive: {
-      role: "authenticated",
+      role: "student",
       ownership: (user, args) => {
-        if (user.role === "student" && user.studentId) {
-          args[0] = user.studentId;
-        }
-        return isPrivilegedStaffRole(user.role) || (user.role === "student" && Boolean(user.studentId));
+        if (user.role !== "student" || !user.studentId) return false;
+        if (args[0] && args[0] !== user.studentId) return false;
+        return true;
       },
+      sanitizeArgs: (user, args) => [user.studentId, args[1]],
     },
     applyToDriveWithForm: {
-      role: "authenticated",
+      role: "student",
       ownership: (user, args) => {
-        if (user.role === "student" && user.studentId) {
-          if (!args[0]) args[0] = {};
-          args[0].studentId = user.studentId;
-        }
-        return isPrivilegedStaffRole(user.role) || (user.role === "student" && Boolean(user.studentId));
+        if (user.role !== "student" || !user.studentId) return false;
+        const payload = args[0] && typeof args[0] === "object" ? (args[0] as Record<string, unknown>) : {};
+        if (payload.studentId && payload.studentId !== user.studentId) return false;
+        return true;
+      },
+      sanitizeArgs: (user, args) => {
+        const payload = args[0] && typeof args[0] === "object" ? { ...(args[0] as Record<string, unknown>) } : {};
+        payload.studentId = user.studentId;
+        return [payload];
       },
     },
     getStudentAppliedDriveIds: {
@@ -113,7 +161,17 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     },
     acceptOffer: {
       role: "authenticated",
-      ownership: (user, args) => isPrivilegedStaffRole(user.role) || args[0] === user.studentId,
+      ownership: (user, args) => {
+        if (isPrivilegedStaffRole(user.role)) return true;
+        if (user.role !== "student" || !user.studentId) return false;
+        return !args[0] || args[0] === user.studentId;
+      },
+      sanitizeArgs: (user, args) => {
+        if (isPrivilegedStaffRole(user.role)) {
+          return [args[0], args[1], user.role, user.id];
+        }
+        return [user.studentId, args[1], "student", user.id];
+      },
     },
     setOfferJoiningDate: {
       role: "authenticated",
@@ -125,30 +183,18 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     },
     updateStudentProfile: {
       role: "authenticated",
-      ownership: (user, args) => isPrivilegedStaffRole(user.role) || args[0] === user.studentId,
+      ownership: (user, args) =>
+        isPrivilegedStaffRole(user.role) ||
+        (user.role === "student" && Boolean(user.studentId) && args[0] === user.studentId),
       sanitizeArgs: (user, args) => {
         if (!isPrivilegedStaffRole(user.role)) {
-          const payload = (args[1] || {}) as Record<string, unknown>;
-          const sanitized: Record<string, unknown> = { ...payload };
-          const FORBIDDEN_STUDENT_FIELDS = [
-            "cgpa",
-            "active_arrears",
-            "history_of_arrears",
-            "history_of_backlogs",
-            "tenth_score",
-            "twelfth_score",
-            "diploma_score",
-            "semester_cgpa",
-            "department",
-            "year",
-            "register_number",
-            "placement_status",
-            "verification_status",
+          return [
+            user.studentId,
+            sanitizeStudentProfilePayload(args[1]),
+            { isPrivilegedStaff: false },
           ];
-          FORBIDDEN_STUDENT_FIELDS.forEach((f) => delete sanitized[f]);
-          args[1] = sanitized;
         }
-        return args;
+        return [args[0], args[1], { isPrivilegedStaff: true }];
       },
     },
     uploadAvatar: {
@@ -182,11 +228,13 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     createStudentProject: {
       role: "authenticated",
       ownership: (user, args) => {
+        if (isPrivilegedStaffRole(user.role)) return true;
         if (user.role === "student" && user.studentId) {
           if (!args[0]) args[0] = {};
           args[0].student_id = user.studentId;
+          return true;
         }
-        return true;
+        return false;
       },
     },
     updateStudentProject: {
@@ -252,16 +300,26 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
       ownership: async (user, args) => {
         if (isPrivilegedStaffRole(user.role)) return true;
         if (user.role !== "student" || !user.studentId) return false;
-        if (!args[0]) args[0] = {};
-        const docPayload = args[0];
+        const docPayload = (args[0] || {}) as Record<string, unknown>;
         if (docPayload.id) {
           const existingDocs = await services.getStudentDocuments(user.studentId);
-          if (Array.isArray(existingDocs) && !existingDocs.some((d: any) => d.id === docPayload.id)) {
+          if (!Array.isArray(existingDocs) || !existingDocs.some((d: any) => d.id === docPayload.id)) {
             return false;
           }
         }
-        docPayload.student_id = user.studentId;
         return true;
+      },
+      sanitizeArgs: (user, args) => {
+        const raw = args[0] && typeof args[0] === "object" && !Array.isArray(args[0])
+          ? (args[0] as Record<string, unknown>)
+          : {};
+        if (!isPrivilegedStaffRole(user.role)) {
+          const safe = stripDocumentVerificationMetadata(raw);
+          safe.student_id = user.studentId;
+          delete safe.studentId;
+          return [safe, { allowVerificationStatus: false }];
+        }
+        return [raw, { allowVerificationStatus: true }];
       },
     },
     deleteStudentDocument: {
@@ -353,6 +411,87 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     reviewStudentDocument: { role: "staff" },
     reviewOfferApproval: { role: "staff" },
     reviewDriveApproval: { role: "staff" },
+
+    // Compliance & Student Data Lifecycle
+    getMyConsentStatus: {
+      role: "authenticated",
+      sanitizeArgs: (user) => [user.id],
+    },
+    recordMyConsent: {
+      role: "authenticated",
+      sanitizeArgs: (user, args) => {
+        const payload = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
+        return [
+          {
+            userId: user.id,
+            policyType: payload.policyType,
+            granted: payload.granted,
+          },
+        ];
+      },
+    },
+    exportMyPersonalData: {
+      role: "authenticated",
+      sanitizeArgs: (user) => [user.id, user.studentId],
+    },
+    submitMyErasureRequest: {
+      role: "authenticated",
+      sanitizeArgs: (user, args) => {
+        const payload = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
+        return [
+          {
+            userId: user.id,
+            studentId: user.studentId,
+            reason: payload.reason,
+            scope: payload.scope,
+          },
+        ];
+      },
+    },
+    getMyErasureRequests: {
+      role: "authenticated",
+      sanitizeArgs: (user) => [user.id],
+    },
+    getAdminErasureRequests: { role: "staff" },
+    reviewErasureRequest: {
+      role: "staff",
+      sanitizeArgs: (user, args) => {
+        const payload = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
+        return [
+          {
+            requestId: payload.requestId,
+            reviewerUserId: user.id,
+            nextStatus: payload.nextStatus,
+            reviewNotes: payload.reviewNotes,
+          },
+        ];
+      },
+    },
+    retryErasureExternalOperations: {
+      role: "staff",
+      sanitizeArgs: (user, args) => {
+        const payload = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
+        return [
+          {
+            requestId: payload.requestId,
+            reviewerUserId: user.id,
+          },
+        ];
+      },
+    },
+    resolveErasureExternalOperation: {
+      role: "staff",
+      sanitizeArgs: (user, args) => {
+        const payload = (args[0] && typeof args[0] === "object" ? args[0] : {}) as Record<string, unknown>;
+        return [
+          {
+            operationId: payload.operationId,
+            reviewerUserId: user.id,
+            resolutionNotes: payload.resolutionNotes,
+          },
+        ];
+      },
+    },
   };
 }
 

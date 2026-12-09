@@ -15,6 +15,7 @@ import {
   GroupConfigDrawer,
   CreateGroupModal,
 } from "@/modules/administration";
+import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
 import { toast } from "sonner";
 import { exportToExcel, exportToPDF } from "@/shared/utils/export-utils";
 
@@ -66,23 +67,36 @@ export default function AdminGroupsPage() {
     async function loadData() {
       setIsLoading(true);
       try {
-        const [groupsData, studentsData] = await Promise.all([
+        const [groupsData, studentsData, configuredDepts] = await Promise.all([
           getSettingByKey<CustomGroup[]>('custom_groups', DEFAULT_CUSTOM_GROUPS),
-          db.getAllStudents({ lightweight: true })
+          db.getAllStudents({ lightweight: true }),
+          getSettingByKey<string[]>('departments', [...DEFAULT_DEPARTMENTS]),
         ]);
+
+        const deptOptions = Array.isArray(configuredDepts) && configuredDepts.length > 0
+          ? configuredDepts
+          : [...DEFAULT_DEPARTMENTS];
 
         const rawGroups = Array.isArray(groupsData) && groupsData.length > 0 ? groupsData : DEFAULT_CUSTOM_GROUPS;
         // Sanitize groups to ensure they have valid options array
+        let neededUpdate = false;
         const finalGroups = rawGroups.map(g => {
           const defaultMatch = DEFAULT_CUSTOM_GROUPS.find(d => d.id === g.id);
+          let options = Array.isArray(g.options) ? g.options : (defaultMatch?.options || []);
+          if (g.id === "departments") {
+            const missingDepts = deptOptions.filter(d => !options.includes(d));
+            if (missingDepts.length > 0) {
+              options = Array.from(new Set([...deptOptions, ...options]));
+              neededUpdate = true;
+            }
+          }
           return {
             ...g,
             type: g.type || defaultMatch?.type || 'admin_assigned',
-            options: Array.isArray(g.options) ? g.options : (defaultMatch?.options || [])
+            options,
           };
         });
 
-        let neededUpdate = false;
         const systemGroupIds = ["departments", "batches", "placement_lock"];
         DEFAULT_CUSTOM_GROUPS.forEach(defaultGrp => {
           if (systemGroupIds.includes(defaultGrp.id) && !finalGroups.some(g => g.id === defaultGrp.id)) {

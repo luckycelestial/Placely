@@ -1,6 +1,8 @@
 import "server-only";
 import type { BackgroundJob, Prisma } from "@prisma/client";
 import { prisma } from "@/infrastructure/database/prisma";
+import { logStructured, sanitizeErrorForLog } from "@/shared/observability/logger";
+import { recordJobCycleMetric } from "@/shared/observability/metrics";
 
 function mapJobToSnake(job: BackgroundJob) {
   return {
@@ -153,6 +155,33 @@ function triggerAsyncWorkerWakeup() {
  */
 export async function claimPendingJobs(limit: number = 10) {
   const now = new Date();
+  const staleLeaseCutoff = new Date(now.getTime() - 10 * 60 * 1000);
+
+  // Recover interrupted running jobs whose 10-minute lease has expired
+  const staleRunning = await prisma.backgroundJob.findMany({
+    where: {
+      status: "running",
+      startedAt: { lt: staleLeaseCutoff },
+    },
+    select: { id: true, attempts: true, maxAttempts: true },
+    orderBy: { startedAt: "asc" },
+    take: limit,
+  });
+
+  for (const stale of staleRunning) {
+    const exhausted = stale.attempts >= stale.maxAttempts;
+    await prisma.backgroundJob.updateMany({
+      where: { id: stale.id, status: "running" },
+      data: {
+        status: exhausted ? "failed" : "pending",
+        error: exhausted
+          ? "Job exceeded max attempts after worker lease expiration."
+          : "Recovered after interrupted worker lease.",
+        scheduledFor: now,
+        updatedAt: now,
+      },
+    });
+  }
 
   const candidates = await prisma.backgroundJob.findMany({
     where: {
@@ -342,12 +371,13 @@ export async function executeJob(job: {
             throw new Error("Outbound webhooks must use HTTPS in production.");
           }
 
-          const host = parsed.hostname.toLowerCase();
+          const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
           const BLOCKED_HOSTS = [
             "localhost",
             "127.0.0.1",
             "0.0.0.0",
             "::1",
+            "::",
             "169.254.169.254",
             "metadata.google.internal",
           ];
@@ -360,7 +390,13 @@ export async function executeJob(job: {
             /^10\./.test(host) ||
             /^192\.168\./.test(host) ||
             /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
-            /^127\./.test(host);
+            /^127\./.test(host) ||
+            /^0\./.test(host) ||
+            /^169\.254\./.test(host) ||
+            /^100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])\./.test(host) ||
+            /^(fc|fd)[0-9a-f]{2}:/i.test(host) ||
+            /^fe[89ab][0-9a-f]:/i.test(host) ||
+            /^::ffff:(127\.|10\.|192\.168\.|169\.254\.|0\.)/i.test(host);
 
           const isExplicitTestLoopback =
             (process.env.NODE_ENV === "test" || process.env.APP_ENV === "test") &&
@@ -381,8 +417,10 @@ export async function executeJob(job: {
               data,
               timestamp: new Date().toISOString(),
             }),
+            redirect: "error",
             signal: AbortSignal.timeout(10_000),
           });
+          await res.body?.cancel().catch(() => {});
 
           if (!res.ok) {
             throw new Error(`Webhook responder returned HTTP ${res.status}: ${res.statusText}`);
@@ -499,20 +537,80 @@ export async function executeJob(job: {
   }
 }
 
+let cycleInProgress = false;
+
 /**
  * Run a full processing batch cycle (processes all currently claimable jobs).
+ * Uses an in-process overlap guard in addition to PostgreSQL FOR UPDATE SKIP LOCKED.
  */
 export async function runJobProcessingCycle(limit: number = 20) {
-  const jobs = await claimPendingJobs(limit);
-  const results = [];
-
-  for (const job of jobs) {
-    const res = await executeJob(job as any);
-    results.push(res);
+  if (cycleInProgress) {
+    return {
+      skipped: true,
+      reason: "cycle_already_running",
+      processedCount: 0,
+      results: [],
+    };
   }
 
-  return {
-    processedCount: jobs.length,
-    results,
-  };
+  cycleInProgress = true;
+  const startedAt = performance.now();
+  try {
+    const jobs = await claimPendingJobs(limit);
+    const results = [];
+    let succeeded = 0;
+    let failed = 0;
+    let lastError: string | null = null;
+
+    for (const job of jobs) {
+      const res = await executeJob(job as any);
+      results.push(res);
+      if (res.success) succeeded += 1;
+      else {
+        failed += 1;
+        lastError = res.error ?? "Job failed";
+      }
+    }
+
+    const durationMs = Number((performance.now() - startedAt).toFixed(2));
+    recordJobCycleMetric({
+      processed: jobs.length,
+      succeeded,
+      failed,
+      lastError,
+    });
+
+    if (jobs.length > 0) {
+      logStructured({
+        severity: failed > 0 ? "warn" : "info",
+        operation: "queue.cycle",
+        durationMs,
+        meta: { processedCount: jobs.length, succeeded, failed },
+      });
+    }
+
+    return {
+      processedCount: jobs.length,
+      succeeded,
+      failed,
+      durationMs,
+      results,
+    };
+  } catch (err: unknown) {
+    recordJobCycleMetric({
+      processed: 0,
+      succeeded: 0,
+      failed: 1,
+      lastError: err instanceof Error ? err.message : String(err),
+    });
+    logStructured({
+      severity: "error",
+      operation: "queue.cycle",
+      durationMs: Number((performance.now() - startedAt).toFixed(2)),
+      error: sanitizeErrorForLog(err),
+    });
+    throw err;
+  } finally {
+    cycleInProgress = false;
+  }
 }

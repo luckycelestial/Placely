@@ -30,8 +30,8 @@ export function evaluateStudentEligibility(
   const minCgpa = criteria.minCgpa ?? criteria.min_cgpa;
   const studentCgpa =
     student.cgpa !== null && student.cgpa !== undefined ? Number(student.cgpa) : 0;
-  if (minCgpa !== undefined && minCgpa > 0 && studentCgpa < minCgpa) {
-    reasons.push(`CGPA ${studentCgpa} is below minimum requirement of ${minCgpa}`);
+  if (minCgpa !== undefined && minCgpa > 0 && (Number.isNaN(studentCgpa) || studentCgpa < minCgpa)) {
+    reasons.push(`CGPA ${Number.isNaN(studentCgpa) ? 'N/A' : studentCgpa} is below minimum requirement of ${minCgpa}`);
   }
 
   // 3. Allowed Departments

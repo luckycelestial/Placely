@@ -584,6 +584,51 @@ export async function generateSystemReport() {
   return new Blob([doc.output('arraybuffer')], { type: 'application/pdf' });
 }
 
-export async function getLeaderboardData() {
-  return findLeaderboardDataset();
+export async function getLeaderboardData(options?: {
+  viewerRole?: string;
+  viewerStudentId?: string;
+  limit?: number;
+  offset?: number;
+  department?: string;
+  year?: number;
+}) {
+  const dataset = await findLeaderboardDataset({
+    limit: options?.limit,
+    offset: options?.offset,
+    department: options?.department,
+    year: options?.year,
+  });
+  if (options?.viewerRole !== 'student') {
+    return dataset;
+  }
+
+  // Minimize and anonymize student identifiers & private offer status for student viewers
+  const idMap = new Map<string, string>();
+  dataset.students.forEach((s, index) => {
+    idMap.set(s.id, s.id === options.viewerStudentId ? s.id : `anon-${index + 1}`);
+  });
+  const mapStudentId = (id: string | null | undefined) =>
+    id ? idMap.get(id) ?? 'anon-0' : 'anon-0';
+
+  return {
+    students: dataset.students.map((s) => ({
+      id: mapStudentId(s.id),
+      name: s.name,
+      department: s.department,
+      year: s.year,
+    })),
+    profiles: dataset.profiles.map((p) => ({
+      student_id: mapStudentId(p.student_id),
+      leetcode_count: p.leetcode_count,
+    })),
+    projects: dataset.projects.map((p) => ({
+      student_id: mapStudentId(p.student_id),
+    })),
+    offers: dataset.offers.map((o) => ({
+      student_id: mapStudentId(o.student_id),
+    })),
+    applications: dataset.applications.map((a) => ({
+      student_id: mapStudentId(a.student_id),
+    })),
+  };
 }

@@ -13,6 +13,8 @@ export {
 
 export {
   getAuthSession,
+  syncAuthSessionCookies,
+  subscribeToAuthStateChanges,
   signInWithGoogleOAuth,
   signOutSession,
 } from "./utils/client-auth";

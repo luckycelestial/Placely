@@ -7,6 +7,7 @@ import * as eligibility from "@/modules/eligibility/server";
 import * as applications from "@/modules/applications/server";
 import * as analytics from "@/modules/analytics/server";
 import * as communications from "@/modules/communications/server";
+import * as compliance from "@/modules/compliance/server";
 import {
   getSystemSettings,
   updateSystemSettings,
@@ -37,6 +38,7 @@ export const serverServices: Record<string, any> = {
   ...analytics,
   ...communications,
   ...documents,
+  ...compliance,
   getSystemSettings,
   updateSystemSettings,
   getSettingByKey,

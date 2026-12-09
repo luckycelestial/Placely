@@ -390,27 +390,26 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                     type="button"
                     onClick={() => setShowCompanyDropdown(!showCompanyDropdown)}
                     className={cn(
-                      "w-full px-5 py-5 rounded-[24px] border bg-background text-sm font-bold flex items-center justify-between transition-all hover:border-primary/30 shadow-sm",
+                      "w-full h-12 px-4 rounded-xl border bg-background text-sm font-bold flex items-center justify-between transition-all hover:border-primary/30 shadow-sm",
                       errors.companyId ? "border-red-500" : "border-border-subtle",
                       showCompanyDropdown && "border-primary ring-4 ring-primary/10"
                     )}
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div className={cn(
-                        "h-10 w-10 rounded-2xl flex items-center justify-center p-2 transition-all shadow-tactile border border-border-subtle",
+                        "h-8 w-8 rounded-lg flex items-center justify-center p-1.5 transition-all border border-border-subtle shrink-0",
                         selectedCompany ? "bg-white" : "bg-surface"
                       )}>
                         {selectedCompany?.logo_url ? (
                           <img src={selectedCompany.logo_url} alt="" className="h-full w-full object-contain" />
                         ) : (
-                          <LuBuilding2 size={16} className="text-primary" />
+                          <LuBuilding2 size={14} className="text-primary" />
                         )}
                       </div>
-                      <div className="flex flex-col items-start">
-                        <span className={cn("text-sm font-black", !selectedCompany && "text-muted")}>
+                      <div className="flex flex-col items-start min-w-0">
+                        <span className={cn("text-sm font-bold truncate", !selectedCompany && "text-muted")}>
                           {selectedCompany ? selectedCompany.name : "Select a company"}
                         </span>
-                        {selectedCompany?.industry && <span className="text-[9px] font-bold text-muted uppercase tracking-wider">{selectedCompany.industry}</span>}
                       </div>
                     </div>
                     <svg 
@@ -509,7 +508,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                   type="text" 
                   placeholder="e.g. Software Engineer"
                   className={cn(
-                    "w-full px-5 py-5 rounded-[24px] border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 outline-none transition-all hover:border-primary/30 shadow-sm",
+                    "w-full h-12 px-4 rounded-xl border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all hover:border-primary/30 shadow-sm",
                     errors.roleTitle ? "border-red-500 focus:ring-red-500/20" : "border-border-subtle"
                   )}
                 />
@@ -517,19 +516,19 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
               </div>
 
               {/* Drive Type */}
-              <div className="space-y-2">
+              <div className="space-y-2 md:col-span-2">
                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted ml-1">Drive Type</label>
-                <div className="flex flex-wrap gap-2 p-2 bg-background rounded-[24px] border border-border-subtle shadow-inner min-h-[62px] h-auto items-center">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-background rounded-xl border border-border-subtle">
                   {["Full-time", "Internship", "Contract", "Intern + Full-time"].map((type) => (
                     <button
                       key={type}
                       type="button"
                       onClick={() => setValue("driveType", type as DriveFormValues["driveType"])}
                       className={cn(
-                        "flex-1 min-w-[90px] py-3 text-[9px] font-black uppercase tracking-wider rounded-2xl transition-all duration-300",
+                        "h-10 px-3 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all duration-200",
                         driveType === type 
-                          ? "bg-surface text-primary shadow-tactile scale-[1.02] border border-primary/10" 
-                          : "text-muted hover:text-foreground hover:bg-surface/50"
+                          ? "bg-primary text-white shadow-sm"
+                          : "text-muted hover:text-foreground hover:bg-surface"
                       )}
                     >
                       {type}
@@ -549,7 +548,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                   type="text" 
                   placeholder="e.g. 12 - 15 LPA"
                   className={cn(
-                    "w-full px-5 py-5 rounded-[24px] border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 outline-none transition-all hover:border-primary/30 shadow-sm",
+                    "w-full h-12 px-4 rounded-xl border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all hover:border-primary/30 shadow-sm",
                     errors.package ? "border-red-500 focus:ring-red-500/20" : "border-border-subtle"
                   )}
                 />
@@ -567,7 +566,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                   type="text" 
                   placeholder="e.g. Bangalore, KA"
                   className={cn(
-                    "w-full px-5 py-5 rounded-[24px] border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 outline-none transition-all hover:border-primary/30 shadow-sm",
+                    "w-full h-12 px-4 rounded-xl border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all hover:border-primary/30 shadow-sm",
                     errors.location ? "border-red-500 focus:ring-red-500/20" : "border-border-subtle"
                   )}
                 />
@@ -584,7 +583,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                   {...register("applicationStart")}
                   type="date" 
                   className={cn(
-                    "w-full px-5 py-5 rounded-[24px] border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 outline-none transition-all hover:border-primary/30 shadow-sm",
+                    "w-full h-12 px-4 rounded-xl border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all hover:border-primary/30 shadow-sm",
                     errors.applicationStart ? "border-red-500 focus:ring-red-500/20" : "border-border-subtle"
                   )}
                 />
@@ -601,7 +600,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                   {...register("deadline")}
                   type="date" 
                   className={cn(
-                    "w-full px-5 py-5 rounded-[24px] border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 outline-none transition-all hover:border-primary/30 shadow-sm",
+                    "w-full h-12 px-4 rounded-xl border bg-background text-sm font-bold focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all hover:border-primary/30 shadow-sm",
                     errors.deadline ? "border-red-500 focus:ring-red-500/20" : "border-border-subtle"
                   )}
                 />
@@ -609,22 +608,22 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
               </div>
 
               {/* Batch Year */}
-              <div className="space-y-2">
+              <div className="space-y-2 md:col-span-2">
                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted ml-1 flex items-center gap-2">
                   <LuCalendar size={12} className="text-primary" />
                   Eligible Graduation Batch (Year)
                 </label>
-                <div className="flex gap-2 p-2 bg-background rounded-[24px] border border-border-subtle shadow-inner h-[62px]">
+                <div className="grid grid-cols-4 gap-1.5 p-1.5 bg-background rounded-xl border border-border-subtle">
                   {BATCH_YEARS.map((year) => (
                     <button
                       key={year}
                       type="button"
                       onClick={() => setValue("batch", year)}
                       className={cn(
-                        "flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all duration-300",
+                        "h-10 text-xs font-black uppercase tracking-widest rounded-lg transition-all duration-200",
                         batchValue === year
-                          ? "bg-surface text-primary shadow-tactile scale-[1.02] border border-primary/10"
-                          : "text-muted hover:text-foreground hover:bg-surface/50"
+                          ? "bg-primary text-white shadow-sm"
+                          : "text-muted hover:text-foreground hover:bg-surface"
                       )}
                     >
                       {year}
@@ -640,7 +639,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                   <LuFileText size={12} className="text-primary" />
                   Eligibility Criteria
                 </label>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-background rounded-[24px] border border-border-subtle shadow-sm animate-in fade-in duration-300">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-background rounded-2xl border border-border-subtle shadow-sm animate-in fade-in duration-300">
                   {/* Min CGPA */}
                   <div className="space-y-2">
                     <label className="text-[9px] font-bold text-muted uppercase tracking-wider ml-1">Minimum CGPA</label>
@@ -853,7 +852,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
               </div>
 
               {/* Status Toggle */}
-              <div className="md:col-span-2 flex items-center justify-between p-4 bg-background rounded-[24px] border border-border-subtle mt-2">
+              <div className="md:col-span-2 flex items-center justify-between p-4 bg-background rounded-2xl border border-border-subtle mt-2">
                 <div>
                   <p className="text-xs font-black uppercase tracking-widest text-foreground/80">Visibility Status</p>
                   <p className="text-[10px] font-medium text-muted">Published drives are immediately visible to students.</p>
@@ -865,10 +864,10 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                       type="button"
                       onClick={() => setValue("status", s as DriveFormValues["status"])}
                       className={cn(
-                        "px-4 py-2 text-[10px] font-black uppercase tracking-widest rounded-xl border transition-all",
+                        "h-9 px-4 text-[10px] font-black uppercase tracking-widest rounded-lg border transition-colors cursor-pointer",
                         status === s 
                           ? "bg-primary text-white border-primary shadow-sm" 
-                          : "bg-surface text-muted border-border-subtle hover:bg-background"
+                          : "bg-surface text-muted border-border-subtle hover:bg-background hover:text-foreground"
                       )}
                     >
                       {s}
@@ -879,29 +878,29 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
             </div>
           </div>
 
-          <div className="p-8 border-t border-border-subtle bg-background/50 flex gap-3 shrink-0">
+          <div className="px-8 py-5 border-t border-border-subtle bg-background/50 flex items-center justify-end gap-3 shrink-0">
             <button 
               type="button"
               onClick={onClose}
-              className="flex-1 py-4 rounded-2xl bg-surface border-2 border-border-subtle text-sm font-black uppercase tracking-widest hover:bg-background transition-all"
+              className="h-11 px-6 rounded-xl bg-surface border border-border-subtle text-xs font-bold uppercase tracking-wider text-foreground hover:bg-background active:scale-[0.99] transition-all cursor-pointer"
             >
               Cancel
             </button>
             <button 
               type="submit"
               disabled={loading}
-              className="flex-[2] py-4 rounded-2xl bg-primary text-white text-sm font-black uppercase tracking-widest shadow-tactile hover:bg-primary-dark transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+              className="h-11 px-7 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider shadow-sm hover:bg-primary-dark active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
-                <div className="h-5 w-5 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
+                <div className="h-4 w-4 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
               ) : drive ? (
                 <>
-                  <LuSave size={18} />
+                  <LuSave size={16} />
                   Update Drive
                 </>
               ) : (
                 <>
-                  <LuPlus size={18} />
+                  <LuPlus size={16} />
                   Launch Drive
                 </>
               )}

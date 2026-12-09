@@ -1,39 +1,51 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/shared/errors/api-error";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
-import { AUTH_COOKIE_NAME, getAuthenticatedUser } from "@/modules/auth/server";
+import { serverDb } from "@/infrastructure/database/server-db";
+import {
+  resolveRequestAuth,
+  applyAuthCookiesToResponse,
+  setSessionCookiesOnResponse,
+  clearSessionCookiesOnResponse,
+  AUTH_COOKIE_NAME,
+  extractCookieToken,
+} from "@/modules/auth/server";
 
 export const runtime = "nodejs";
 
 /**
- * Resolves the caller's verified identity, role, and student ID server-side
- * without exposing raw database queries to browser Supabase clients.
+ * Resolves the caller's verified identity, role, and student ID server-side,
+ * automatically refreshing expired access tokens via the HttpOnly refresh cookie.
  */
 export async function GET(req: Request) {
   try {
-    const authUser = await getAuthenticatedUser(req);
+    const authResult = await resolveRequestAuth(req);
+    const { authUser } = authResult;
+
     if (!authUser) {
-      return NextResponse.json(
+      const res = NextResponse.json(
         { authenticated: false, role: "guest" },
         { status: 401 }
       );
+      return applyAuthCookiesToResponse(res, authResult);
     }
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       authenticated: true,
       userId: authUser.id,
       email: authUser.email,
       role: authUser.role,
       studentId: authUser.studentId,
     });
+    return applyAuthCookiesToResponse(res, authResult);
   } catch (err: unknown) {
     return handleApiError(err, "Auth Session Error", { authenticated: false, role: "guest" });
   }
 }
 
 /**
- * Exchanges a verified Supabase access token for an HttpOnly session cookie
- * so browser requests authenticate without storing JWTs in localStorage.
+ * Exchanges a verified Supabase access token (and optional refresh token) for HttpOnly
+ * session cookies so browser requests authenticate and refresh without storing JWTs in localStorage.
  */
 export async function POST(req: Request) {
   try {
@@ -44,6 +56,8 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const accessToken = typeof body?.access_token === "string" ? body.access_token.trim() : "";
+    const refreshToken = typeof body?.refresh_token === "string" ? body.refresh_token.trim() : undefined;
+    const expiresIn = typeof body?.expires_in === "number" ? body.expires_in : undefined;
 
     if (!accessToken) {
       return NextResponse.json(
@@ -55,7 +69,7 @@ export async function POST(req: Request) {
     const syntheticReq = new Request(req.url, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    const authUser = await getAuthenticatedUser(syntheticReq);
+    const { authUser } = await resolveRequestAuth(syntheticReq);
 
     if (!authUser) {
       return NextResponse.json(
@@ -72,12 +86,10 @@ export async function POST(req: Request) {
       studentId: authUser.studentId,
     });
 
-    res.cookies.set(AUTH_COOKIE_NAME, accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
+    setSessionCookiesOnResponse(res, {
+      accessToken,
+      refreshToken,
+      expiresIn,
     });
 
     return res;
@@ -87,16 +99,15 @@ export async function POST(req: Request) {
 }
 
 /**
- * Clears the HttpOnly session cookie on sign-out.
+ * Clears HttpOnly session cookies on sign-out and revokes the active Supabase session if present.
  */
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  const accessToken = extractCookieToken(req, AUTH_COOKIE_NAME);
+  if (accessToken) {
+    await serverDb.auth.admin.signOut(accessToken, "global").catch(() => {});
+  }
+
   const res = NextResponse.json({ authenticated: false, role: "guest" });
-  res.cookies.set(AUTH_COOKIE_NAME, "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
+  clearSessionCookiesOnResponse(res);
   return res;
 }

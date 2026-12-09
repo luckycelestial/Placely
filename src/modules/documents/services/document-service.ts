@@ -28,13 +28,37 @@ export async function getStudentDocuments(studentId: string) {
   return findStudentDocumentsByStudentId(studentId);
 }
 
-export async function upsertStudentDocument(payload: Record<string, unknown>) {
-  // Prevent self-verification by stripping privileged verification status unless set by admin review
-  const safePayload = { ...payload };
-  if (!safePayload.verification_status) {
-    safePayload.verification_status = 'pending';
+const VERIFICATION_METADATA_KEYS = [
+  'verification_status',
+  'verificationStatus',
+  'verified_by',
+  'verifiedBy',
+  'verified_at',
+  'verifiedAt',
+  'remarks',
+  'reviewer_id',
+  'reviewerId',
+];
+
+export function stripDocumentVerificationMetadata(payload: Record<string, unknown>): Record<string, unknown> {
+  const safePayload: Record<string, unknown> = { ...payload };
+  for (const key of VERIFICATION_METADATA_KEYS) {
+    delete safePayload[key];
   }
-  return upsertStudentDocumentRecord(safePayload);
+  safePayload.verification_status = 'pending';
+  return safePayload;
+}
+
+export async function upsertStudentDocument(
+  payload: Record<string, unknown>,
+  options?: { allowVerificationStatus?: boolean }
+) {
+  const allowVerificationStatus = options?.allowVerificationStatus === true;
+  const safePayload = allowVerificationStatus
+    ? { ...payload, verification_status: payload.verification_status || 'pending' }
+    : stripDocumentVerificationMetadata(payload);
+
+  return upsertStudentDocumentRecord(safePayload, { allowVerificationStatus });
 }
 
 export async function deleteStudentDocument(id: string) {
