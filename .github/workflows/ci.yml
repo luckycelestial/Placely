@@ -2,17 +2,26 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ "main", "master", "all" ]
+    branches: ["main", "master", "all"]
   pull_request:
-    branches: [ "main", "master", "all" ]
+    branches: ["main", "master", "all"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
 
 jobs:
   validate:
-    name: Type Check, Lint & Automated Tests
+    name: Type Check, Lint, Migrations, Tests & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     env:
       DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+      DIRECT_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
       SUPABASE_URL: "http://127.0.0.1:54321"
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321"
       SUPABASE_SERVICE_ROLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU"
@@ -29,19 +38,22 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: "20"
+          cache: "npm"
 
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: "2.22.12"
 
       - name: Start Supabase Local Stack
         run: supabase start
 
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+      - name: Install dependencies strictly from lockfile
+        run: npm ci --legacy-peer-deps
+
+      - name: Validate Prisma Schema
+        run: npx prisma validate
 
       - name: Generate Prisma Client
         run: npx prisma generate
@@ -50,16 +62,41 @@ jobs:
         run: npx tsc --noEmit
 
       - name: ESLint Check
-        run: npm run lint
+        run: npm run lint -- --quiet
 
-      - name: Apply Prisma Migrations
+      - name: Apply Prisma Migrations (Disposable CI DB)
         run: npx prisma migrate deploy
 
       - name: Verify Migration Status
         run: npx prisma migrate status
 
-      - name: Run Test Suite
+      - name: Verify Zero Schema Drift
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
+      - name: Production Dependency Audit (Critical Gate)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Run Automated Test Suite
         run: npm test
 
       - name: Production Build Verification
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run Playwright E2E Suite
+        env:
+          TURNSTILE_SECRET: "1x0000000000000000000000000000000AA"
+          APP_ENV: "test"
+        run: npm run test:e2e
+
+      - name: Upload Playwright Failure Artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

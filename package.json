@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
-    "test:smoke": "tsx --conditions=react-server --test tests/smoke.test.ts"
+    "test:smoke": "tsx --conditions=react-server --test tests/smoke.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261123.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/dotenv": "^6.1.1",
     "@types/node": "^20",

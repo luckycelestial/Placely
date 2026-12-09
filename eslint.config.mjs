@@ -121,7 +121,11 @@ const eslintConfig = defineConfig([
     "public/**",
     "supabase/**",
     "tests/**",
+    "e2e/**",
+    "playwright-report/**",
+    "test-results/**",
     "workers/**",
+    "ecosystem.config.cjs",
   ]),
 ]);
 

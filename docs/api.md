@@ -1,122 +1,70 @@
-# Placely API Documentation
+# Placely API & RPC Documentation
 
-Placely uses a **modular monolith** architecture with two API surfaces under `src/app/api/`:
-1. **Unified RPC Gateway (`POST /api/rpc`)** for application JSON operations.
-2. **Specialized HTTP Endpoints (`/api/*`)** for file uploads, session resolution, external webhooks, bot checks, and cron triggers.
+Placely exposes two API surfaces under `src/app/api/`:
+1. **Unified RPC Gateway (`POST /api/rpc`)** for typed application actions.
+2. **Specialized HTTP Endpoints (`/api/*`)** for session cookies, health probes, Google Drive uploads, LeetCode stats sync, webhooks, and cron job execution.
 
 ---
 
-## 1. Authentication & Standard Error Format
+## 1. Authentication & Standardized Errors
 
 ### Authentication
-Browser requests authenticate automatically via an **`HttpOnly`, `SameSite=Lax` cookie** (`placely-access-token`) set by `POST /api/auth/session` and cleared by `DELETE /api/auth/session`.
-Programmatic or test callers can also pass a Supabase Bearer JWT in the `Authorization` header:
+Browser requests authenticate via `HttpOnly`, `SameSite=lax` cookies (`placely-access-token` and `placely-refresh-token`) managed by `/api/auth/session` and refreshed automatically in `src/proxy.ts` and API routes. Programmatic/test callers may also send:
 ```http
 Authorization: Bearer <supabase_access_token>
 ```
-On the client, `src/shared/api-client/index.ts` (`apiCall`, `apiCallProtected`, `authenticatedFetch`) sends `credentials: "same-origin"` automatically without storing JWTs in `localStorage`.
 
-### Standardized Error Responses
-All API routes share `handleApiError` (`src/shared/errors/api-error.ts`), returning JSON with an HTTP status code:
+### Error Format (`src/shared/errors/api-error.ts`)
 ```json
 {
   "success": false,
-  "error": "Human-readable error message",
-  "code": "OPTIONAL_ERROR_CODE"
+  "error": "Human-readable message",
+  "code": "MACHINE_ERROR_CODE"
 }
 ```
-Common status codes:
-- `400` — Invalid input or malformed JSON
-- `401` — Missing or invalid Bearer JWT
-- `403` — Insufficient role, failed ownership check, unregistered RPC action, or failed Turnstile verification
-- `404` — Record or action not found
-- `409` — Unique constraint conflict
-- `413` / `415` — File upload exceeds size limit or disallowed MIME type
-- `500` — Unexpected server error
+- `400`: Validation failure or malformed JSON (`INVALID_JSON`)
+- `401`: Unauthenticated or expired/revoked session (`UNAUTHENTICATED`)
+- `403`: Insufficient role, ownership violation, unregistered RPC action, or Turnstile failure (`FORBIDDEN`)
+- `404`: Missing resource (`NOT_FOUND`)
+- `409`: Unique constraint or concurrent state conflict (`CONFLICT`, `ALREADY_APPLIED`)
+- `429`: Rate limit exceeded (includes `Retry-After` header)
+- `500`: Unexpected server error (returns generic `"Internal server error."` without internal details)
 
 ---
 
-## 2. Standalone HTTP Endpoints
+## 2. HTTP Endpoints
 
-### `GET /api/auth/session` | `POST /api/auth/session` | `DELETE /api/auth/session`
-Resolves the caller's verified identity, role, and `studentId`, or manages the `HttpOnly` session cookie.
-- **`GET`** (Bearer JWT or `HttpOnly` cookie): Returns `{ "authenticated": true, "userId": "uuid", "email": "user@college.edu", "role": "student", "studentId": "uuid" }` (or `401`).
-- **`POST`**: Verifies `{ "access_token": "..." }` and sets the `HttpOnly` `placely-access-token` cookie on the response.
-- **`DELETE`**: Clears the `HttpOnly` `placely-access-token` cookie on sign-out.
-
-### `GET /api/students?limit=30`
-Lists a lightweight student directory (capped at `100`).
-- **Auth**: Bearer JWT (`admin` or `staff` only)
-- **200 Response**: `{ "success": true, "data": [...] }`
-
-### `POST /api/upload` | `GET /api/upload?key=...` | `DELETE /api/upload?key=...`
-Manages private file uploads/downloads in Cloudflare R2.
-- **Auth**: Bearer JWT (students are restricted to their own `avatars/`, `resumes/`, and `documents/` keys)
-- **`POST` (`multipart/form-data`)**: Fields `file`, `category` (`"avatar" | "resume" | "document"`), optional `identifier`, `docTitle`. Returns `{ "success": true, "url", "key", "filename", "size", "category" }`.
-- **`GET`**: Returns a 15-minute presigned download URL `{ "ok": true, "key", "url", "expiresIn": 900 }`.
-- **`DELETE`**: Deletes object by `key` and returns `{ "success": true, "key" }`.
-
-### `POST /api/turnstile/verify`
-Verifies a Cloudflare Turnstile bot-protection token.
-- **Body**: `{ "token": "string", "action": "string" }`
-- **200 Response**: `{ "ok": true, "action": "string" }`
-
-### `POST /api/sheet-sync`
-Webhook for external Google Sheets / Apps Script student synchronization.
-- **Auth**: `x-api-key: <SHEET_SYNC_API_KEY>`
-- **Body**: `{ "students": [...] }`
-- **200 Response**: `{ "success": true, "count": 10, "message": "...", "data": [...] }`
-
-### `POST /api/cron/process-jobs` (also supports `GET`)
-Executes pending background jobs (`runJobProcessingCycle(25)`) from the `background_jobs` table.
-- **Auth**: `Authorization: Bearer <QUEUE_SECRET_KEY>`
-- **200 Response**: `{ "ok": true, "processedCount": 2, "results": [...] }`
+| Route | Methods | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/api/health/live` | `GET` | Public | Lightweight process liveness (`200 OK`, no DB check) |
+| `/api/health/ready` | `GET` | Public | Readiness check (`SELECT 1` with 2.5s timeout -> `200` or `503`) |
+| `/api/health` | `GET` | Public | Alias for `/api/health/ready` |
+| `/api/auth/session` | `GET`, `POST`, `DELETE` | Public / Session | Resolves session profile, sets `HttpOnly` access+refresh cookies, or revokes session |
+| `/api/rpc` | `POST` | Per-action policy | Central allowlisted RPC dispatcher |
+| `/api/leetcode-graphql` | `POST` | Authenticated | Rate-limited, fixed-query proxy to `https://leetcode.com/graphql` |
+| `/api/upload` | `GET`, `POST`, `DELETE` | Authenticated + Ownership | Google Drive file upload, authenticated download stream, and deletion |
+| `/api/students` | `GET` | `staff` / `admin` | Bounded student directory listing (`limit <= 100`) |
+| `/api/turnstile/verify` | `POST` | Public (rate-limited) | Cloudflare Turnstile token verification |
+| `/api/sheet-sync` | `POST` | `x-api-key` | Constant-time authenticated Google Sheet batch sync (`1..500` records) |
+| `/api/cron/process-jobs` | `GET`, `POST` | `Bearer <QUEUE_SECRET_KEY>` | Constant-time authenticated background job cycle trigger |
 
 ---
 
 ## 3. Unified RPC Gateway (`POST /api/rpc`)
 
-### Request & Response Format
+### Request Envelope
 ```json
-// Request
 {
   "action": "getDrives",
   "args": [{ "status": "active" }],
-  "turnstileToken": "optional-cf-token"
+  "turnstileToken": "optional-turnstile-token"
 }
-
-// Success Response (200)
-{ "success": true, "data": [...] }
 ```
 
-### Security Pipeline (`src/app/api/rpc/route.ts`)
-Every RPC request passes through:
-1. **Allowlist Gate** (`src/modules/auth/policies/rpc-policies.ts`) — rejects unregistered actions with `403`.
-2. **JWT Authentication** — required unless `role: "public"`.
-3. **Role Enforcement** — `public` < `authenticated` < `staff` < `admin`.
-4. **Ownership Check** — ensures students only read/modify their own records.
-5. **Argument Sanitization** — overrides client-supplied IDs with the verified user's `studentId` / `id`.
-6. **Turnstile Verification** — enforced on `applyToDrive`, `applyToDriveWithForm`, and `createStudent`.
+### Authoritative Action & Schema Sources
+To avoid documentation drift, all RPC authorization policies and runtime Zod input schemas are defined directly in:
+- **Authorization & Ownership Policies**: [src/modules/auth/policies/rpc-policies.ts](file:///home/luckycelestial/Pavithran/Placely/src/modules/auth/policies/rpc-policies.ts) (`buildActionPolicies`)
+- **Input Validation Schemas**: [src/modules/auth/policies/rpc-schemas.ts](file:///home/luckycelestial/Pavithran/Placely/src/modules/auth/policies/rpc-schemas.ts) (`RPC_ARG_SCHEMAS`)
+- **Service Surface**: [src/server/index.ts](file:///home/luckycelestial/Pavithran/Placely/src/server/index.ts) (`serverServices`)
 
-### Registered RPC Actions by Role
-
-#### Public (`role: "public"`)
-- `getSystemSettings`
-- `getSettingByKey` *(key allowlisted for public vs student vs staff)*
-
-#### Authenticated (`role: "authenticated"`)
-- **Drives, Companies & Meta**: `getDrives`, `getCompanies`, `getDistinctBatches`, `getDistinctDepartments`, `getTemplates`
-- **Communications & Leaderboard**: `getNotices`, `getNoticesAll`, `getEvents`, `getEventsAll`, `getNoticeRsvps`, `getLeaderboardData`, `getRecentActivity`, `logAudit`
-- **Eligibility & Applications**: `validatePlacementFormResponses`, `evaluateStudentEligibility`, `applyToDrive` *(Turnstile)*, `applyToDriveWithForm` *(Turnstile)*, `getStudentAppliedDriveIds`, `getStudentApplications`, `getStudentOffers`, `getStudentApplicationStats`, `acceptOffer`, `setOfferJoiningDate` *(all student-scoped via ownership/sanitization)*
-- **Student Profile, Projects & Documents**: `getStudentProfile`, `updateStudentProfile`, `uploadAvatar`, `updateProfilePicture`, `getStudentDashboardStats`, `getStudentActivity`, `generateStudentProfilePDF`, `generateStudentReport`, `getStudentProjects`, `createStudentProject`, `updateStudentProject`, `deleteStudentProject`, `getStudentDocuments`, `getStudentDocumentsOverview`, `seedStudentDefaultDocuments`, `createStudentDocumentEntry`, `updateStudentDocumentEntry`, `upsertStudentDocument`, `deleteStudentDocument` *(all owner-scoped)*
-
-#### Staff (`role: "staff"` — includes `admin`)
-- **Students**: `getStudents`, `getAllStudents`, `createStudent` *(Turnstile)*, `syncStudentRow`, `updateStudentVerification`, `flagStudent`, `bulkCreateStudents`, `bulkUploadResults`, `getFilteredStudentCount`
-- **Drives, Companies & Templates**: `createDrive`, `updateDrive`, `updateDriveStages`, `createCompany`, `updateCompany`, `createTemplate`, `updateTemplate`, `deleteTemplate`, `reviewDriveApproval`
-- **Applications & Offers**: `getApplications`, `updateApplicationStage`, `bulkUpdateApplicationStage`, `resetApplicationsStage`, `transitionApplication`, `bulkTransitionApplications`, `recalculateStudentPlacementStatus`, `safeRemoveDriveStage`, `updateApplicationCtc`, `getOffers`, `updateOffer`, `updateOfferStatus`, `updateOfferVerification`, `bulkCreateOffers`, `reviewOfferApproval`
-- **Communications**: `createNotice`, `updateNotice`, `deleteNotice`, `toggleNoticePin`, `createEvent`, `updateEvent`, `deleteEvent`
-- **Analytics & Documents**: `getDashboardStats`, `getApplicationStats`, `getReportStats`, `getTrendData`, `getDepartmentAnalytics`, `getCompanyAnalytics`, `getYearAnalytics`, `getCrossAnalytics`, `generateSystemReport`, `getPendingApprovals`, `getAdminTasks`, `getAllStudentDocuments`, `updateStudentDocumentVerification`, `getAdminDocumentsOverview`, `adminDeleteDocumentGroup`, `adminBroadcastDocumentRequest`, `adminUpdateDocumentRequest`, `reviewStudentDocument`
-- **Eligibility & Reminders**: `generateDriveEligibilityShortlist`, `autoShortlistDriveApplicants`, `scanAndQueueDeadlineReminders`
-
-#### Admin Only (`role: "admin"`)
-- `enqueueJob`, `updateSystemSettings`, `updateSettingByKey`, `getInfrastructureMetrics`, `deleteStudent`, `deleteDrive`, `updateAllDriveStages`, `deleteCompany`, `deleteOffer`
+Every registered action in `ACTION_POLICIES` is required to have a matching Zod schema in `RPC_ARG_SCHEMAS` (enforced both at runtime by failing closed and by `tests/api-rpc-hardening.test.ts`).

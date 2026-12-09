@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
 
 # next.js
 /.next/
@@ -42,3 +44,10 @@ next-env.d.ts
 
 .vercel
 .env*.local
+
+# disaster recovery local artifacts
+/backups/
+*.dump
+*.dump.enc
+*.dump.enc.sha256
+.backup.lock

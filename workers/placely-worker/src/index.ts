@@ -76,8 +76,20 @@ async function triggerJobProcessing(env: Env, triggerSource: string) {
       signal: AbortSignal.timeout(60_000),
     });
 
-    const data = await response.json();
-    console.log(`[Worker Background]: Processing cycle finished:`, data);
+    const rawText = await response.text();
+    let parsed: unknown = rawText;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      // Keep raw text summary if upstream returned non-JSON
+    }
+
+    if (!response.ok) {
+      console.error(`[Worker Background]: Upstream HTTP ${response.status}`, parsed);
+      return;
+    }
+
+    console.log(`[Worker Background]: Processing cycle finished:`, parsed);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[Worker Background Exception]:`, msg);
