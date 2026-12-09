@@ -472,3 +472,322 @@ test('Database Security: Database RLS functions and academic protection trigger 
     assert.equal(table.rowsecurity, true, `Row Level Security must be enabled on public.${table.tablename}`);
   }
 });
+
+test('F-04: Student profile alias tampering and cross-student updates are blocked while legitimate edits succeed', async () => {
+  const studentA = await createRealTestIdentity('student');
+  const studentB = await createRealTestIdentity('student');
+  try {
+    const beforeStudent = await prisma.student.findUniqueOrThrow({ where: { id: studentA.studentId! } });
+    const beforeUser = await prisma.user.findUniqueOrThrow({ where: { id: studentA.userId } });
+
+    // 1. Attempt tampering with all reported aliases + canonical protected fields
+    const reqTamper = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentA.token}`,
+      },
+      body: JSON.stringify({
+        action: 'updateStudentProfile',
+        args: [
+          studentA.studentId,
+          {
+            dept: 'MECH',
+            department: 'EEE',
+            regNo: 'HACKED999',
+            register_number: 'HACKED888',
+            roll_number: 'ROLL999',
+            rollNo: 'ROLL888',
+            email: 'spoofed@evil.com',
+            college_email: 'spoofed2@evil.com',
+            cgpa: 9.99,
+            active_arrears: 0,
+            year: 2030,
+            placement_status: 'placed',
+            verification_status: 'verified',
+            work_mode_preference: '{"placement_lock":"Deactive"}',
+            // Legitimate student-editable fields:
+            city: 'Coimbatore',
+            personalEmail: 'personal.a@example.com',
+            leetcode: 42,
+            github_url: 'https://github.com/studentA',
+          },
+        ],
+      }),
+    });
+    const resTamper = await rpcHandler(reqTamper);
+    assert.equal(resTamper.status, 200);
+
+    const afterStudent = await prisma.student.findUniqueOrThrow({ where: { id: studentA.studentId! } });
+    const afterUser = await prisma.user.findUniqueOrThrow({ where: { id: studentA.userId } });
+    const afterProfile = await prisma.studentProfile.findFirst({ where: { studentId: studentA.studentId! } });
+
+    // Protected fields & aliases must remain unchanged
+    assert.equal(afterStudent.department, beforeStudent.department);
+    assert.equal(afterStudent.registerNumber, beforeStudent.registerNumber);
+    assert.equal(afterStudent.rollNumber, beforeStudent.rollNumber);
+    assert.equal(afterStudent.collegeEmail, beforeStudent.collegeEmail);
+    assert.equal(afterStudent.year, beforeStudent.year);
+    assert.equal(afterStudent.placementStatus, beforeStudent.placementStatus);
+    assert.equal(Number(afterStudent.cgpa), Number(beforeStudent.cgpa));
+    assert.equal(afterUser.email, beforeUser.email);
+    assert.notEqual(afterProfile?.verificationStatus, 'verified');
+    assert.equal(afterProfile?.workModePreference, null);
+
+    // Legitimate student-editable fields must be updated
+    assert.equal(afterStudent.city, 'Coimbatore');
+    assert.equal(afterStudent.personalEmail, 'personal.a@example.com');
+    assert.equal(afterProfile?.leetcodeCount, 42);
+    assert.equal(afterProfile?.githubUrl, 'https://github.com/studentA');
+
+    // 2. Attempt cross-student profile update -> 403 Forbidden
+    const reqCross = new Request('http://localhost:3000/api/rpc', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${studentA.token}`,
+      },
+      body: JSON.stringify({
+        action: 'updateStudentProfile',
+        args: [studentB.studentId, { city: 'Chennai' }],
+      }),
+    });
+    const resCross = await rpcHandler(reqCross);
+    assert.equal(resCross.status, 403);
+  } finally {
+    await studentA.cleanup();
+    await studentB.cleanup();
+  }
+});
+
+test('F-05: Students cannot self-verify, overwrite verified docs, or mutate others docs; admin review works', async () => {
+  const studentA = await createRealTestIdentity('student');
+  const studentB = await createRealTestIdentity('student');
+  const admin = await createRealTestIdentity('admin');
+  let docId = '';
+  try {
+    // 1. Student attempts self-verification via upsertStudentDocument
+    const resSelfVerify = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentA.token}`,
+        },
+        body: JSON.stringify({
+          action: 'upsertStudentDocument',
+          args: [
+            {
+              student_id: studentB.studentId,
+              document_type: 'Resume',
+              title: 'Resume',
+              url: 'https://example.com/resume.pdf',
+              verification_status: 'verified',
+              verified_by: admin.userId,
+              remarks: 'Self-approved',
+            },
+          ],
+        }),
+      })
+    );
+    assert.equal(resSelfVerify.status, 200);
+    const createdJson = await resSelfVerify.json();
+    docId = createdJson.data.id;
+    assert.equal(createdJson.data.student_id, studentA.studentId);
+    assert.equal(createdJson.data.verification_status, 'pending');
+
+    // 2. Student B cannot overwrite Student A's document -> 403
+    const resOtherDoc = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentB.token}`,
+        },
+        body: JSON.stringify({
+          action: 'upsertStudentDocument',
+          args: [{ id: docId, title: 'Tampered', url: 'https://evil.com/x.pdf' }],
+        }),
+      })
+    );
+    assert.equal(resOtherDoc.status, 403);
+
+    // 3. Authorized admin verifies the document -> succeeds
+    const resAdminReview = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${admin.token}`,
+        },
+        body: JSON.stringify({
+          action: 'reviewStudentDocument',
+          args: [{ documentId: docId, status: 'verified', remarks: 'Checked' }],
+        }),
+      })
+    );
+    assert.equal(resAdminReview.status, 200);
+    const verifiedRow = await prisma.studentDocument.findUniqueOrThrow({ where: { id: docId } });
+    assert.equal(verifiedRow.verificationStatus, 'verified');
+
+    // 4. Student A cannot overwrite or downgrade an already-verified document
+    const resDowngrade = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentA.token}`,
+        },
+        body: JSON.stringify({
+          action: 'upsertStudentDocument',
+          args: [{ id: docId, title: 'Replaced', url: 'https://example.com/new.pdf', verification_status: 'pending' }],
+        }),
+      })
+    );
+    assert.notEqual(resDowngrade.status, 200);
+    const stillVerified = await prisma.studentDocument.findUniqueOrThrow({ where: { id: docId } });
+    assert.equal(stillVerified.verificationStatus, 'verified');
+  } finally {
+    if (docId) await prisma.studentDocument.deleteMany({ where: { id: docId } });
+    await studentA.cleanup();
+    await studentB.cleanup();
+    await admin.cleanup();
+  }
+});
+
+test('F-06 (Audit): Students cannot call logAudit; admin logAudit derives actorUserId from session', async () => {
+  const student = await createRealTestIdentity('student');
+  const admin = await createRealTestIdentity('admin');
+  const createdAuditIds: string[] = [];
+  try {
+    // 1. Student blocked -> 403
+    const resStudent = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${student.token}`,
+        },
+        body: JSON.stringify({
+          action: 'logAudit',
+          args: [{ action: 'FORGED', entity_type: 'users', entity_id: student.userId }],
+        }),
+      })
+    );
+    assert.equal(resStudent.status, 403);
+
+    // 2. Admin call with spoofed actor_user_id uses authenticated admin.userId
+    const entityId = `report_${Date.now()}`;
+    const resAdmin = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${admin.token}`,
+        },
+        body: JSON.stringify({
+          action: 'logAudit',
+          args: [
+            {
+              actor_user_id: student.userId, // spoofed attempt
+              action: 'EXPORT_DATA',
+              resource: 'reports',
+              resource_id: entityId,
+              details: { format: 'excel', rowCount: 5 },
+            },
+          ],
+        }),
+      })
+    );
+    assert.equal(resAdmin.status, 200);
+    const auditRow = await prisma.auditLog.findFirst({
+      where: { entityId },
+      orderBy: { createdAt: 'desc' },
+    });
+    assert.ok(auditRow, 'Audit log row should be created');
+    createdAuditIds.push(auditRow.id);
+    assert.equal(auditRow.actorUserId, admin.userId);
+    assert.equal(auditRow.entityType, 'reports');
+  } finally {
+    if (createdAuditIds.length > 0) {
+      await prisma.auditLog.deleteMany({ where: { id: { in: createdAuditIds } } });
+    }
+    await student.cleanup();
+    await admin.cleanup();
+  }
+});
+
+test('F-06 (PII): getRecentActivity & getNoticeRsvps are staff-only; getLeaderboardData anonymizes student peers', async () => {
+  const studentA = await createRealTestIdentity('student');
+  const studentB = await createRealTestIdentity('student');
+  const admin = await createRealTestIdentity('admin');
+  try {
+    // 1. Student blocked from getRecentActivity & getNoticeRsvps
+    const resActivityStudent = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentA.token}`,
+        },
+        body: JSON.stringify({ action: 'getRecentActivity', args: [] }),
+      })
+    );
+    assert.equal(resActivityStudent.status, 403);
+
+    const resRsvpsStudent = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentA.token}`,
+        },
+        body: JSON.stringify({ action: 'getNoticeRsvps', args: ['notice-1'] }),
+      })
+    );
+    assert.equal(resRsvpsStudent.status, 403);
+
+    // 2. Student getLeaderboardData masks other student UUIDs & omits offer acceptance_status
+    const resLbStudent = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${studentA.token}`,
+        },
+        body: JSON.stringify({ action: 'getLeaderboardData', args: [] }),
+      })
+    );
+    assert.equal(resLbStudent.status, 200);
+    const lbStudentJson = await resLbStudent.json();
+    const returnedIds = (lbStudentJson.data.students as Array<{ id: string }>).map((s) => s.id);
+    assert.ok(!returnedIds.includes(studentB.studentId!), 'Student B UUID must not be exposed to Student A');
+    assert.ok(returnedIds.includes(studentA.studentId!), 'Student A own ID is preserved');
+    for (const offer of lbStudentJson.data.offers as Array<Record<string, unknown>>) {
+      assert.equal('acceptance_status' in offer, false, 'Private acceptance_status must not be exposed');
+    }
+
+    // 3. Admin retains full access to all three endpoints
+    const resActivityAdmin = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+        body: JSON.stringify({ action: 'getRecentActivity', args: [] }),
+      })
+    );
+    assert.equal(resActivityAdmin.status, 200);
+
+    const resRsvpsAdmin = await rpcHandler(
+      new Request('http://localhost:3000/api/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+        body: JSON.stringify({ action: 'getNoticeRsvps', args: ['notice-1'] }),
+      })
+    );
+    assert.equal(resRsvpsAdmin.status, 200);
+  } finally {
+    await studentA.cleanup();
+    await studentB.cleanup();
+    await admin.cleanup();
+  }
+});
