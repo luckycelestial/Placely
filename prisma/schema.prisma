@@ -19,9 +19,11 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  students      Student[]
-  notifications Notification[]
-  auditLogs     AuditLog[]
+  students        Student[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  consents        UserConsent[]
+  erasureRequests ErasureRequest[]
 
   @@map("users")
 }
@@ -59,13 +61,16 @@ model Student {
   updatedAt          DateTime  @updatedAt @map("updated_at")
   deletedAt          DateTime? @map("deleted_at")
 
-  profiles     StudentProfile[]
-  documents    StudentDocument[]
-  applications Application[]
-  offers       Offer[]
-  projects     StudentProject[]
+  profiles        StudentProfile[]
+  documents       StudentDocument[]
+  applications    Application[]
+  offers          Offer[]
+  projects        StudentProject[]
+  erasureRequests ErasureRequest[]
 
+  @@index([userId])
   @@index([department, year, placementStatus])
+  @@index([deletedAt, department, year, placementStatus])
   @@index([cgpa])
   @@map("students")
 }
@@ -110,6 +115,7 @@ model StudentProfile {
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
+  @@index([studentId])
   @@map("student_profiles")
 }
 
@@ -137,6 +143,8 @@ model StudentDocument {
 
   @@index([studentId])
   @@index([parentFolderId])
+  @@index([studentId, category])
+  @@index([verificationStatus, createdAt])
   @@map("student_documents")
 }
 
@@ -203,6 +211,9 @@ model JobDrive {
   offers       Offer[]
   events       Event[]
 
+  @@index([status, applicationEnd])
+  @@index([companyId])
+  @@index([deletedAt, status, createdAt])
   @@map("job_drives")
 }
 
@@ -258,6 +269,9 @@ model Application {
   @@unique([studentId, driveId])
   @@index([studentId])
   @@index([driveId])
+  @@index([driveId, status, appliedAt])
+  @@index([studentId, appliedAt])
+  @@index([deletedAt, status])
   @@map("applications")
 }
 
@@ -278,6 +292,7 @@ model ApplicationTimeline {
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
 
+  @@index([applicationId, eventAt])
   @@map("application_timeline")
 }
 
@@ -307,6 +322,8 @@ model Offer {
   @@index([driveId])
   @@index([applicationId])
   @@index([companyId])
+  @@index([studentId, acceptanceStatus])
+  @@index([offerStatus, createdAt])
   @@map("offers")
 }
 
@@ -321,6 +338,7 @@ model Notice {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
+  @@index([isPinned, createdAt])
   @@map("notices")
 }
 
@@ -337,6 +355,8 @@ model Event {
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
 
+  @@index([startAt])
+  @@index([driveId])
   @@map("events")
 }
 
@@ -351,6 +371,7 @@ model Notification {
   link      String?
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@index([userId, isRead, createdAt])
   @@map("notifications")
 }
 
@@ -376,6 +397,9 @@ model AuditLog {
   newDataJson Json?    @map("new_data_json")
   createdAt   DateTime @default(now()) @map("created_at")
 
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 
@@ -416,6 +440,7 @@ model StudentProject {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
+  @@index([studentId])
   @@map("student_projects")
 }
 
@@ -441,6 +466,7 @@ model NoticeRsvp {
   status      String   @default("going")
   createdAt   DateTime @default(now()) @map("created_at")
 
+  @@index([noticeId, createdAt])
   @@map("notice_rsvps")
 }
 
@@ -473,4 +499,70 @@ model BackgroundJob {
   @@index([status, scheduledFor])
   @@index([jobType])
   @@map("background_jobs")
+}
+
+model UserConsent {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  policyType      String    @map("policy_type") // privacy_notice, terms_of_service, optional_analytics
+  policyVersion   String    @map("policy_version")
+  consentCategory String    @map("consent_category") // contractual, notice_acknowledgement, optional
+  granted         Boolean   @default(true)
+  acceptedAt      DateTime  @default(now()) @map("accepted_at")
+  revokedAt       DateTime? @map("revoked_at")
+  userAgent       String?   @map("user_agent")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([userId, policyType, policyVersion])
+  @@index([userId, policyType])
+  @@map("user_consents")
+}
+
+model ErasureRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentId        String?   @map("student_id") @db.Uuid
+  student          Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  status           String    @default("pending") // pending, under_review, approved, rejected, completed
+  reason           String?
+  scope            String    @default("personal_profile_and_documents")
+  requestedAt      DateTime  @default(now()) @map("requested_at")
+  reviewedByUserId String?   @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt       DateTime? @map("reviewed_at")
+  reviewNotes      String?   @map("review_notes")
+  completedAt      DateTime?                  @map("completed_at")
+  retentionSummary Json?                      @map("retention_summary")
+  createdAt        DateTime                   @default(now()) @map("created_at")
+  updatedAt        DateTime                   @updatedAt @map("updated_at")
+  externalOps      ErasureExternalOperation[]
+
+  @@index([userId, status])
+  @@index([status, requestedAt])
+  @@map("erasure_requests")
+}
+
+model ErasureExternalOperation {
+  id               String         @id @default(uuid()) @db.Uuid
+  erasureRequestId String         @map("erasure_request_id") @db.Uuid
+  erasureRequest   ErasureRequest @relation(fields: [erasureRequestId], references: [id], onDelete: Cascade)
+  operationType    String         @map("operation_type") // delete_drive_file, ban_auth_user
+  targetRef        String         @map("target_ref")
+  status           String         @default("pending") // pending, completed, failed_retryable, failed_permanent, resolved_manually
+  attempts         Int            @default(0)
+  maxAttempts      Int            @default(5) @map("max_attempts")
+  lastAttemptAt    DateTime?      @map("last_attempt_at")
+  nextRetryAt      DateTime?      @map("next_retry_at")
+  lastError        String?        @map("last_error")
+  resolvedByUserId String?        @map("resolved_by_user_id") @db.Uuid
+  resolutionNotes  String?        @map("resolution_notes")
+  completedAt      DateTime?      @map("completed_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  @@unique([erasureRequestId, operationType, targetRef], map: "erasure_external_ops_req_type_target_key")
+  @@index([status, nextRetryAt])
+  @@map("erasure_external_operations")
 }
