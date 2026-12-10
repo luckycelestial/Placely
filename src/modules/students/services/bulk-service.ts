@@ -2,6 +2,7 @@ import 'server-only';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/infrastructure/database/prisma';
 import { getSystemSettings } from '@/modules/administration/server';
+import { parseSeceStudentEmail } from '@/shared/utils/email-parser';
 import type { RawStudentInput } from '../types';
 
 export type { RawStudentInput };
@@ -22,14 +23,17 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
         : regNo
           ? `${regNo}@placely.com`.toLowerCase()
           : '';
-      const name = s.name ? String(s.name).trim() : `Student ${regNo}`;
-      const department = String(s.department || s.dept || 'General');
+      const parsedEmail = email ? parseSeceStudentEmail(email) : null;
+      const name = s.name ? String(s.name).trim() : parsedEmail?.name || `Student ${regNo}`;
+      const department = String(s.department || s.dept || parsedEmail?.department || 'General');
+      const year = s.year || parsedEmail?.graduationYear;
       return {
         ...s,
         register_number: regNo,
         email,
         name,
         department,
+        year,
       };
     })
     .filter((s) => Boolean(s.register_number && s.email));

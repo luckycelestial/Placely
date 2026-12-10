@@ -8,6 +8,7 @@ import {
   findUserByEmail,
   findUserById,
   mapDbRoleToUserRole,
+  provisionSeceStudentAccount,
 } from "../repositories/user-repo";
 import type { AuthenticatedUser } from "../types";
 
@@ -112,13 +113,25 @@ export function applyAuthCookiesToResponse(
 }
 
 async function resolveDbUserIdentity(user: SupabaseAuthUser): Promise<AuthenticatedUser> {
-  const dbUser =
+  let dbUser =
     (await findUserById(user.id)) ??
     (user.email ? await findUserByEmail(user.email) : null);
 
+  let provisionedStudentId: string | undefined;
+  if (!dbUser && user.email) {
+    const provisioned = await provisionSeceStudentAccount({
+      authUserId: user.id,
+      email: user.email,
+    });
+    if (provisioned) {
+      dbUser = provisioned.user;
+      provisionedStudentId = provisioned.studentId;
+    }
+  }
+
   const resolvedRole = mapDbRoleToUserRole(dbUser?.role);
-  let studentId: string | undefined;
-  if (resolvedRole === "student" && dbUser?.id) {
+  let studentId: string | undefined = provisionedStudentId;
+  if (!studentId && resolvedRole === "student" && dbUser?.id) {
     studentId = await findStudentIdByUserId(dbUser.id);
   }
 

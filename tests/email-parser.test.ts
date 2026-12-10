@@ -1,0 +1,80 @@
+import { config } from "dotenv";
+config({ path: ".env.local" });
+config();
+
+import crypto from "node:crypto";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseSeceStudentEmail } from "../src/shared/utils/email-parser";
+import { provisionSeceStudentAccount } from "../src/modules/auth/repositories/user-repo";
+import { prisma } from "../src/infrastructure/database/prisma";
+
+test("parseSeceStudentEmail parses name.initial + 3-letter dept", () => {
+  assert.deepEqual(parseSeceStudentEmail("pavithran.r2023cse@sece.ac.in"), {
+    email: "pavithran.r2023cse@sece.ac.in",
+    name: "Pavithran R",
+    joiningYear: 2023,
+    graduationYear: 2027,
+    department: "CSE",
+  });
+});
+
+test("parseSeceStudentEmail parses email without initial + 4-letter dept", () => {
+  assert.deepEqual(parseSeceStudentEmail("arjun2024aids@sece.ac.in"), {
+    email: "arjun2024aids@sece.ac.in",
+    name: "Arjun",
+    joiningYear: 2024,
+    graduationYear: 2028,
+    department: "AI&DS",
+  });
+
+  assert.deepEqual(parseSeceStudentEmail("priya.k2022mech@sece.ac.in"), {
+    email: "priya.k2022mech@sece.ac.in",
+    name: "Priya K",
+    joiningYear: 2022,
+    graduationYear: 2026,
+    department: "MECH",
+  });
+});
+
+test("parseSeceStudentEmail handles non-student or non-SECE emails safely", () => {
+  assert.equal(parseSeceStudentEmail("cfi@sece.ac.in"), null);
+  assert.equal(parseSeceStudentEmail("placements@sece.ac.in"), null);
+  assert.equal(parseSeceStudentEmail("pavithran.poona@gmail.com"), null);
+});
+
+test("provisionSeceStudentAccount auto-provisions users, students, and student_profiles for valid SECE student emails", async () => {
+  const authUserId = crypto.randomUUID();
+  const suffix = authUserId.slice(0, 6);
+  const email = `smoke.${suffix}2024aids@sece.ac.in`;
+
+  try {
+    const result = await provisionSeceStudentAccount({ authUserId, email });
+    assert.ok(result);
+    assert.equal(result.user.id, authUserId);
+    assert.equal(result.user.role, "student");
+
+    const student = await prisma.student.findUnique({
+      where: { id: result.studentId },
+      include: { profiles: true },
+    });
+    assert.ok(student);
+    assert.equal(student.department, "AI&DS");
+    assert.equal(student.year, 2028);
+    assert.equal(student.collegeEmail, email);
+    assert.equal(student.profiles.length, 1);
+
+    // Non-student / external emails must return null
+    assert.equal(
+      await provisionSeceStudentAccount({ authUserId: crypto.randomUUID(), email: "outsider@gmail.com" }),
+      null
+    );
+    assert.equal(
+      await provisionSeceStudentAccount({ authUserId: crypto.randomUUID(), email: "staff@sece.ac.in" }),
+      null
+    );
+  } finally {
+    await prisma.student.deleteMany({ where: { userId: authUserId } }).catch(() => {});
+    await prisma.user.deleteMany({ where: { id: authUserId } }).catch(() => {});
+  }
+});

@@ -1,5 +1,7 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/infrastructure/database/prisma";
+import { parseSeceStudentEmail } from "@/shared/utils/email-parser";
 import type { UserRole } from "../types";
 
 export interface DbUserRecord {
@@ -38,4 +40,90 @@ export function mapDbRoleToUserRole(dbRole: string | null | undefined): UserRole
   if (dbRole === "staff") return "staff";
   if (dbRole === "student") return "student";
   return "guest";
+}
+
+/**
+ * Auto-provisions a `users`, `students`, and `student_profiles` record on first
+ * Google OAuth login when the email matches `name[.initial]202xdept@sece.ac.in`.
+ * Returns `null` for non-matching emails so unauthorized accounts remain `guest`.
+ */
+export async function provisionSeceStudentAccount(params: {
+  authUserId: string;
+  email: string;
+}): Promise<{ user: DbUserRecord; studentId: string } | null> {
+  const parsed = parseSeceStudentEmail(params.email);
+  if (!parsed) return null;
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      let dbUser = await tx.user.findUnique({
+        where: { email: parsed.email },
+        select: { id: true, email: true, role: true, name: true },
+      });
+
+      if (!dbUser) {
+        dbUser = await tx.user.create({
+          data: {
+            id: params.authUserId,
+            email: parsed.email,
+            name: parsed.name,
+            role: "student",
+            status: "active",
+          },
+          select: { id: true, email: true, role: true, name: true },
+        });
+      }
+
+      let student = await tx.student.findFirst({
+        where: {
+          OR: [{ userId: dbUser.id }, { collegeEmail: parsed.email }],
+        },
+        select: { id: true, userId: true },
+      });
+
+      if (student && !student.userId) {
+        await tx.student.update({
+          where: { id: student.id },
+          data: { userId: dbUser.id },
+        });
+      }
+
+      if (!student) {
+        const placeholderRegNo = `PENDING-${dbUser.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+        student = await tx.student.create({
+          data: {
+            userId: dbUser.id,
+            registerNumber: placeholderRegNo,
+            name: parsed.name,
+            department: parsed.department,
+            year: parsed.graduationYear,
+            collegeEmail: parsed.email,
+            placementStatus: "unplaced",
+          },
+          select: { id: true, userId: true },
+        });
+
+        await tx.studentProfile.create({
+          data: {
+            studentId: student.id,
+            profileCompletion: 0,
+            verificationStatus: "pending",
+          },
+        });
+      }
+
+      return { user: dbUser, studentId: student.id };
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      const existingUser = await findUserByEmail(parsed.email);
+      if (existingUser) {
+        const existingStudentId = await findStudentIdByUserId(existingUser.id);
+        if (existingStudentId) {
+          return { user: existingUser, studentId: existingStudentId };
+        }
+      }
+    }
+    throw err;
+  }
 }
