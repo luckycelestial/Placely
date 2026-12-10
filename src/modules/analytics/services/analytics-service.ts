@@ -1,4 +1,5 @@
 import 'server-only';
+import crypto from 'node:crypto';
 import { getBatchRangeFromYear } from '@/shared/utils';
 import {
   findApplicationStatuses,
@@ -602,18 +603,24 @@ export async function getLeaderboardData(options?: {
     return dataset;
   }
 
-  // Minimize and anonymize student identifiers & private offer status for student viewers
+  // Minimize and anonymize student identifiers & private offer status for student viewers.
+  // Use per-request random opaque IDs (never sequential in alphabetical order) and omit peer names.
   const idMap = new Map<string, string>();
-  dataset.students.forEach((s, index) => {
-    idMap.set(s.id, s.id === options.viewerStudentId ? s.id : `anon-${index + 1}`);
+  dataset.students.forEach((s) => {
+    idMap.set(
+      s.id,
+      s.id === options.viewerStudentId
+        ? s.id
+        : `peer-${crypto.randomBytes(6).toString('hex')}`
+    );
   });
   const mapStudentId = (id: string | null | undefined) =>
-    id ? idMap.get(id) ?? 'anon-0' : 'anon-0';
+    id ? idMap.get(id) ?? 'peer-unknown' : 'peer-unknown';
 
   return {
     students: dataset.students.map((s) => ({
       id: mapStudentId(s.id),
-      name: s.name,
+      name: s.id === options.viewerStudentId ? s.name : 'Verified Peer',
       department: s.department,
       year: s.year,
     })),

@@ -5,6 +5,23 @@ const uuidStr = z.string().uuid("Invalid UUID identifier.");
 const nonEmptyStr = z.string().trim().min(1, "Required string cannot be empty.");
 const boundedStr = (max = 500) => z.string().trim().max(max);
 const optionalNullableStr = (max = 1000) => z.string().trim().max(max).nullable().optional();
+const requiredSafeUrl = z
+  .string()
+  .trim()
+  .min(1, "Required URL cannot be empty.")
+  .max(2048)
+  .refine(
+    (val) => {
+      if (val.startsWith("/")) return true;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "URL must be a relative path or http/https URL." }
+  );
 const optionalSafeUrl = z
   .string()
   .trim()
@@ -239,17 +256,19 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
         studentId: uuidStr,
         documentType: nonEmptyStr.max(100),
         title: nonEmptyStr.max(200),
-        url: nonEmptyStr.max(2048),
+        url: requiredSafeUrl,
       })
       .passthrough(),
   ]),
   updateStudentDocumentEntry: z.tuple([
     z
       .object({
-        id: uuidStr,
+        docId: uuidStr.optional(),
+        id: uuidStr.optional(),
         title: boundedStr(200).optional(),
-        url: boundedStr(2048).optional(),
+        url: optionalSafeUrl,
       })
+      .refine((v) => Boolean(v.docId || v.id), { message: "docId is required." })
       .passthrough(),
   ]),
   upsertStudentDocument: z.union([
@@ -257,7 +276,7 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
       z
         .object({
           title: nonEmptyStr.max(200),
-          url: nonEmptyStr.max(2048),
+          url: requiredSafeUrl,
         })
         .passthrough(),
     ]),
@@ -265,7 +284,7 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
       uuidStr,
       nonEmptyStr.max(100),
       nonEmptyStr.max(200),
-      nonEmptyStr.max(2048),
+      requiredSafeUrl,
       z.string().max(64).optional(),
       z.record(z.string(), z.unknown()).optional(),
     ]),

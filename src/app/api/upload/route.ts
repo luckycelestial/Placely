@@ -17,6 +17,7 @@ import {
   type ResolvedRequestAuth,
 } from "@/modules/auth/server";
 import { handleApiError } from "@/shared/errors/api-error";
+import { assertRequiredStudentConsent } from "@/modules/compliance/server";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
 
 export const runtime = "nodejs";
@@ -123,6 +124,17 @@ export async function POST(req: NextRequest) {
       ));
     }
 
+    if (authUser.role === "student") {
+      try {
+        await assertRequiredStudentConsent(authUser.id);
+      } catch {
+        return withAuthCookies(NextResponse.json(
+          { error: "Active Privacy Policy and Terms of Service consent is required before uploading files." },
+          { status: 403 }
+        ));
+      }
+    }
+
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const categoryRaw = (formData.get("category") as string) || "document";
@@ -131,7 +143,7 @@ export async function POST(req: NextRequest) {
     const replaceFileId = (formData.get("replaceFileId") as string) || "";
 
     if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      return withAuthCookies(NextResponse.json({ error: "No file provided" }, { status: 400 }));
     }
 
     // Never trust frontend studentId for non-staff callers
@@ -141,10 +153,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (!targetStudentId) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "Forbidden: Student profile is required for document uploads." },
         { status: 403 }
-      );
+      ));
     }
 
     const category = (categoryRaw in STORAGE_LIMITS ? categoryRaw : "document") as StorageCategory;
@@ -152,14 +164,14 @@ export async function POST(req: NextRequest) {
 
     if (file.size > limits.maxBytes) {
       const maxMb = Math.round(limits.maxBytes / (1024 * 1024));
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         {
           error: `File size exceeds the allowed limit for ${category}. Maximum allowed is ${maxMb}MB.`,
           maxBytes: limits.maxBytes,
           fileSize: file.size,
         },
         { status: 413 }
-      );
+      ));
     }
 
     const rawMime = file.type || "application/octet-stream";
@@ -172,29 +184,29 @@ export async function POST(req: NextRequest) {
           : "";
 
     if (!resolvedMime) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         {
           error: `Invalid file type. Allowed formats for ${category}: ${limits.label}`,
           allowedTypes: limits.allowedMimeTypes,
           receivedType: rawMime,
         },
         { status: 415 }
-      );
+      ));
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
     // Validate actual file signature (magic bytes) to block spoofed extensions
     if (!validateFileSignature(buffer, resolvedMime)) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "File content does not match its declared file type." },
         { status: 415 }
-      );
+      ));
     }
 
     if (replaceFileId) {
       if (!isValidDriveFileIdFormat(replaceFileId)) {
-        return NextResponse.json({ error: "Invalid replacement file ID." }, { status: 400 });
+        return withAuthCookies(NextResponse.json({ error: "Invalid replacement file ID." }, { status: 400 }));
       }
       const ownership = await verifyFileAccessAndOwnership({
         fileId: replaceFileId,
@@ -294,11 +306,11 @@ export async function GET(req: NextRequest) {
     const asAttachment = searchParams.get("download") === "1";
 
     if (!fileId) {
-      return NextResponse.json({ error: "Missing file identifier." }, { status: 400 });
+      return withAuthCookies(NextResponse.json({ error: "Missing file identifier." }, { status: 400 }));
     }
 
     if (!isValidDriveFileIdFormat(fileId)) {
-      return NextResponse.json({ error: "Invalid file identifier format." }, { status: 400 });
+      return withAuthCookies(NextResponse.json({ error: "Invalid file identifier format." }, { status: 400 }));
     }
 
     const access = await verifyFileAccessAndOwnership({
@@ -309,10 +321,10 @@ export async function GET(req: NextRequest) {
     });
 
     if (!access.allowed) {
-      return NextResponse.json(
+      return withAuthCookies(NextResponse.json(
         { error: "Forbidden: You do not have permission to access this document." },
         { status: 403 }
-      );
+      ));
     }
 
     const { stream, metadata } = await downloadStudentFile(fileId);
@@ -355,11 +367,11 @@ export async function DELETE(req: NextRequest) {
     const fileId = (searchParams.get("fileId") || searchParams.get("key") || "").trim();
 
     if (!fileId) {
-      return NextResponse.json({ error: "Missing file identifier." }, { status: 400 });
+      return withAuthCookies(NextResponse.json({ error: "Missing file identifier." }, { status: 400 }));
     }
 
     if (!isValidDriveFileIdFormat(fileId)) {
-      return NextResponse.json({ error: "Invalid file identifier format." }, { status: 400 });
+      return withAuthCookies(NextResponse.json({ error: "Invalid file identifier format." }, { status: 400 }));
     }
 
     const access = await verifyFileAccessAndOwnership({

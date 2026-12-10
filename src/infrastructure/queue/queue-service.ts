@@ -154,73 +154,72 @@ function triggerAsyncWorkerWakeup() {
  * Fetch and lock pending jobs ready to be processed.
  */
 export async function claimPendingJobs(limit: number = 10) {
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
   const now = new Date();
   const staleLeaseCutoff = new Date(now.getTime() - 10 * 60 * 1000);
 
-  // Recover interrupted running jobs whose 10-minute lease has expired
-  const staleRunning = await prisma.backgroundJob.findMany({
-    where: {
-      status: "running",
-      startedAt: { lt: staleLeaseCutoff },
-    },
-    select: { id: true, attempts: true, maxAttempts: true },
-    orderBy: { startedAt: "asc" },
-    take: limit,
-  });
+  // Atomically recover interrupted running jobs whose 10-minute lease has expired
+  await prisma.$executeRaw`
+    UPDATE public.background_jobs
+    SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'pending' END,
+        error = CASE
+          WHEN attempts >= max_attempts THEN 'Job exceeded max attempts after worker lease expiration.'
+          ELSE 'Recovered after interrupted worker lease.'
+        END,
+        scheduled_for = ${now},
+        updated_at = ${now}
+    WHERE status = 'running'
+      AND started_at < ${staleLeaseCutoff}
+  `;
 
-  for (const stale of staleRunning) {
-    const exhausted = stale.attempts >= stale.maxAttempts;
-    await prisma.backgroundJob.updateMany({
-      where: { id: stale.id, status: "running" },
-      data: {
-        status: exhausted ? "failed" : "pending",
-        error: exhausted
-          ? "Job exceeded max attempts after worker lease expiration."
-          : "Recovered after interrupted worker lease.",
-        scheduledFor: now,
-        updatedAt: now,
-      },
-    });
-  }
+  // Atomically claim due jobs using PostgreSQL FOR UPDATE SKIP LOCKED
+  const claimedRows = await prisma.$queryRaw<Array<{
+    id: string;
+    job_type: string;
+    payload: Prisma.JsonValue;
+    status: string;
+    attempts: number;
+    max_attempts: number;
+    error: string | null;
+    scheduled_for: Date;
+    started_at: Date | null;
+    completed_at: Date | null;
+    created_at: Date;
+    updated_at: Date;
+  }>>`
+    WITH next_jobs AS (
+      SELECT id
+      FROM public.background_jobs
+      WHERE status = 'pending'
+        AND scheduled_for <= ${now}
+      ORDER BY scheduled_for ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT ${safeLimit}
+    )
+    UPDATE public.background_jobs b
+    SET status = 'running',
+        attempts = COALESCE(b.attempts, 0) + 1,
+        started_at = NOW(),
+        updated_at = NOW()
+    FROM next_jobs
+    WHERE b.id = next_jobs.id
+    RETURNING b.*
+  `;
 
-  const candidates = await prisma.backgroundJob.findMany({
-    where: {
-      status: "pending",
-      scheduledFor: { lte: now },
-    },
-    orderBy: { scheduledFor: "asc" },
-    take: limit,
-  });
-
-  if (candidates.length === 0) {
-    return [];
-  }
-
-  const claimedJobs = [];
-
-  for (const job of candidates) {
-    const result = await prisma.backgroundJob.updateMany({
-      where: {
-        id: job.id,
-        status: "pending",
-      },
-      data: {
-        status: "running",
-        attempts: (job.attempts || 0) + 1,
-        startedAt: new Date(),
-        updatedAt: new Date(),
-      },
-    });
-
-    if (result.count > 0) {
-      const updated = await prisma.backgroundJob.findUnique({ where: { id: job.id } });
-      if (updated) {
-        claimedJobs.push(mapJobToSnake(updated));
-      }
-    }
-  }
-
-  return claimedJobs;
+  return claimedRows.map((j) => ({
+    id: j.id,
+    job_type: j.job_type,
+    payload: (j.payload as Record<string, any>) || {},
+    status: j.status,
+    attempts: j.attempts,
+    max_attempts: j.max_attempts,
+    error: j.error,
+    scheduled_for: j.scheduled_for.toISOString(),
+    started_at: j.started_at ? j.started_at.toISOString() : null,
+    completed_at: j.completed_at ? j.completed_at.toISOString() : null,
+    created_at: j.created_at.toISOString(),
+    updated_at: j.updated_at.toISOString(),
+  }));
 }
 
 /**
@@ -244,13 +243,14 @@ export async function executeJob(job: {
         case "SEND_BROADCAST_NOTICE": {
           const { title, content, targetDepartment, targetYear } = job.payload;
 
-          const where: Prisma.StudentWhereInput = {};
+          const where: Prisma.StudentWhereInput = { deletedAt: null };
           if (targetDepartment) where.department = String(targetDepartment);
           if (targetYear) where.year = Number(targetYear);
 
           const targetStudents = await prisma.student.findMany({
             where,
             select: { id: true, userId: true },
+            take: 5000,
           });
 
           if (targetStudents.length > 0) {
@@ -262,7 +262,7 @@ export async function executeJob(job: {
                 message: (content || "").substring(0, 150),
                 type: "notice",
                 isRead: false,
-                link: "/notices",
+                link: "/dashboard",
               }));
 
             const CHUNK_SIZE = 100;
@@ -483,16 +483,19 @@ export async function executeJob(job: {
 
           if (drive && drive.eligibilityRules) {
             const rules = drive.eligibilityRules as Record<string, any>;
-            const where: Prisma.StudentWhereInput = {};
-            if (rules.minCgpa) {
-              where.cgpa = { gte: Number(rules.minCgpa) };
+            const where: Prisma.StudentWhereInput = { deletedAt: null };
+            const minCgpa = rules.min_cgpa ?? rules.minCgpa;
+            const maxArrears = rules.max_active_arrears ?? rules.maxArrears;
+            if (minCgpa !== undefined && minCgpa !== null) {
+              where.cgpa = { gte: Number(minCgpa) };
             }
-            if (rules.maxArrears !== undefined) {
-              where.activeArrears = { lte: Number(rules.maxArrears) };
+            if (maxArrears !== undefined && maxArrears !== null) {
+              where.activeArrears = { lte: Number(maxArrears) };
             }
             const eligible = await prisma.student.findMany({
               where,
               select: { id: true, cgpa: true, activeArrears: true, department: true },
+              take: 5000,
             });
             console.log(`[Queue Runner] Evaluated shortlist for drive ${driveId}: ${eligible.length} candidates`);
           }

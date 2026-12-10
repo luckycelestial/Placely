@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   LuCalendar,
   LuChevronLeft,
@@ -440,6 +440,8 @@ export function ConfirmOfferAcceptanceModal({
   onClose: () => void;
   onConfirmAccept: (app: any) => Promise<void>;
 }) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   if (!offerToConfirm) return null;
 
   return (
@@ -466,20 +468,29 @@ export function ConfirmOfferAcceptanceModal({
         </div>
         <div className="flex items-center gap-3 pt-2">
           <button
+            type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="flex-1 py-3.5 rounded-xl border border-border-subtle text-[10px] font-black uppercase tracking-widest text-muted hover:bg-background transition-colors cursor-pointer"
+            className="flex-1 py-3.5 rounded-xl border border-border-subtle text-[10px] font-black uppercase tracking-widest text-muted hover:bg-background transition-colors cursor-pointer disabled:opacity-60"
           >
             Cancel
           </button>
           <button
+            type="button"
+            disabled={isSubmitting}
             onClick={async () => {
-              const app = offerToConfirm;
-              onClose();
-              await onConfirmAccept(app);
+              if (isSubmitting) return;
+              setIsSubmitting(true);
+              try {
+                await onConfirmAccept(offerToConfirm);
+                onClose();
+              } finally {
+                setIsSubmitting(false);
+              }
             }}
-            className="flex-1 py-3.5 rounded-xl bg-primary text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-primary/20 hover:bg-primary-dark transition-colors cursor-pointer"
+            className="flex-1 py-3.5 rounded-xl bg-primary text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-primary/20 hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-60"
           >
-            Confirm & Accept
+            {isSubmitting ? "Accepting..." : "Confirm & Accept"}
           </button>
         </div>
       </div>

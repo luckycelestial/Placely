@@ -73,8 +73,10 @@ jobs:
       - name: Verify Zero Schema Drift
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
 
-      - name: Production Dependency Audit (Critical Gate)
-        run: npm audit --omit=dev --audit-level=critical
+      - name: Production Dependency Audit (Critical Gate & High Visibility)
+        run: |
+          npm audit --omit=dev --audit-level=critical
+          npm audit --omit=dev --audit-level=high || echo "::warning::High-severity production dependency advisories detected; review PLACELY_REMEDIATION_FINAL_REPORT.md."
 
       - name: Run Automated Test Suite
         run: npm test

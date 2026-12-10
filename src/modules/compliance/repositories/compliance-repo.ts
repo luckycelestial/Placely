@@ -654,7 +654,7 @@ export async function processErasureExternalOperations(
   deps?: ErasureExternalDeps,
   actorUserId?: string
 ): Promise<{ processed: number; succeeded: number; failed: number }> {
-  const deleteDriveFile = deps?.deleteDriveFile ?? ((fileId: string) => deleteStudentFile(fileId));
+  const deleteDriveFile = deps?.deleteDriveFile ?? ((fileId: string) => deleteStudentFile(fileId, "delete"));
   const banAuthUser =
     deps?.banAuthUser ??
     (async (userId: string) => {
@@ -828,6 +828,19 @@ export async function reviewErasureRequestRecord(
       let deletedNotificationCount = 0;
       const driveFileIds = new Set<string>();
 
+      const extractDriveId = (rawUrl: string | null | undefined): string | null => {
+        if (!rawUrl) return null;
+        const m = rawUrl.match(/[?&](?:fileId|key)=([a-zA-Z0-9_-]{3,128})/);
+        return m ? m[1] : null;
+      };
+
+      const targetUser = await tx.user.findUnique({
+        where: { id: existing.user_id },
+        select: { avatarUrl: true },
+      });
+      const avatarDriveId = extractDriveId(targetUser?.avatarUrl);
+      if (avatarDriveId) driveFileIds.add(avatarDriveId);
+
       if (student) {
         const docs = await tx.studentDocument.findMany({
           where: { studentId: student.id },
@@ -835,6 +848,15 @@ export async function reviewErasureRequestRecord(
         });
         for (const d of docs) {
           if (d.driveFileId) driveFileIds.add(d.driveFileId);
+        }
+
+        const profiles = await tx.studentProfile.findMany({
+          where: { studentId: student.id },
+          select: { resumeUrl: true },
+        });
+        for (const p of profiles) {
+          const resumeDriveId = extractDriveId(p.resumeUrl);
+          if (resumeDriveId) driveFileIds.add(resumeDriveId);
         }
 
         const docRes = await tx.studentDocument.deleteMany({

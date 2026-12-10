@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Prisma } from '@prisma/client';
+import { AppError } from '@/shared/errors/api-error';
 import { prisma } from '@/infrastructure/database/prisma';
 import { createStudentAtomic, upsertSheetStudents } from '../repositories/student-repo';
 import type { CreateStudentInput } from '../types';
@@ -201,6 +202,26 @@ export async function flagStudent(studentId: string, reason: string) {
   return { id: studentId, verification_status: 'rejected' };
 }
 
+function sanitizeProfileUrl(val: unknown): string | null {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val !== 'string') {
+    throw new AppError('Invalid URL format.', 400, 'VALIDATION_ERROR');
+  }
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new AppError('URL must use http or https protocol.', 400, 'VALIDATION_ERROR');
+    }
+    return trimmed;
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new AppError('Invalid URL format.', 400, 'VALIDATION_ERROR');
+  }
+}
+
 export const STUDENT_EDITABLE_PROFILE_FIELDS = new Set<string>([
   'address',
   'permanent_address',
@@ -340,8 +361,8 @@ export async function updateStudentProfile(
   let hasProfileChanges = false;
 
   if (effectiveData.leetcode !== undefined || effectiveData.leetcode_count !== undefined) {
-    profileUpdates.leetcodeCount =
-      parseInt(String(effectiveData.leetcode ?? effectiveData.leetcode_count), 10) || 0;
+    const rawCount = parseInt(String(effectiveData.leetcode ?? effectiveData.leetcode_count), 10) || 0;
+    profileUpdates.leetcodeCount = Math.max(0, Math.min(10_000, rawCount));
     hasProfileChanges = true;
   }
   if (effectiveData.specializations !== undefined) {
@@ -349,19 +370,19 @@ export async function updateStudentProfile(
     hasProfileChanges = true;
   }
   if (effectiveData.linkedin_url !== undefined) {
-    profileUpdates.linkedinUrl = effectiveData.linkedin_url;
+    profileUpdates.linkedinUrl = sanitizeProfileUrl(effectiveData.linkedin_url);
     hasProfileChanges = true;
   }
   if (effectiveData.github_url !== undefined) {
-    profileUpdates.githubUrl = effectiveData.github_url;
+    profileUpdates.githubUrl = sanitizeProfileUrl(effectiveData.github_url);
     hasProfileChanges = true;
   }
   if (effectiveData.portfolio_url !== undefined) {
-    profileUpdates.portfolioUrl = effectiveData.portfolio_url;
+    profileUpdates.portfolioUrl = sanitizeProfileUrl(effectiveData.portfolio_url);
     hasProfileChanges = true;
   }
   if (effectiveData.resume_url !== undefined) {
-    profileUpdates.resumeUrl = effectiveData.resume_url;
+    profileUpdates.resumeUrl = sanitizeProfileUrl(effectiveData.resume_url);
     hasProfileChanges = true;
   }
   if (effectiveData.notes !== undefined) {

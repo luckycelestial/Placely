@@ -5,6 +5,7 @@ import { recordRequestMetric } from "@/shared/observability/metrics";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
 import { serverServices } from "@/server";
 import { verifyTurnstileToken } from "@/infrastructure/integrations";
+import { assertRequiredStudentConsent } from "@/modules/compliance/server";
 import { rpcRequestEnvelopeSchema, validateRpcArgs } from "@/modules/auth/policies/rpc-schemas";
 import {
   resolveRequestAuth,
@@ -31,6 +32,20 @@ const EXPENSIVE_RPC_ACTIONS = new Set([
   "exportMyPersonalData",
 ]);
 
+const CONSENT_REQUIRED_STUDENT_ACTIONS = new Set([
+  "applyToDrive",
+  "applyToDriveWithForm",
+  "acceptOffer",
+  "updateStudentProfile",
+  "createStudentProject",
+  "updateStudentProject",
+  "upsertStudentDocument",
+  "createStudentDocumentEntry",
+  "updateStudentDocumentEntry",
+]);
+
+const MAX_RPC_BODY_BYTES = 1_048_576; // 1 MiB
+
 export async function POST(req: Request) {
   const startedAt = performance.now();
   const correlationId = extractCorrelationId(req);
@@ -50,7 +65,21 @@ export async function POST(req: Request) {
     const rl = checkRateLimit({ key: `rpc:${getClientIp(req)}`, limit: 200, windowMs: 60_000 });
     if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
 
-    const rawBody = await req.json();
+    const contentLengthHeader = req.headers.get("content-length");
+    if (contentLengthHeader && Number(contentLengthHeader) > MAX_RPC_BODY_BYTES) {
+      return NextResponse.json(
+        { success: false, error: "Request payload exceeds 1 MiB limit." },
+        { status: 413 }
+      );
+    }
+    const rawText = await req.text();
+    if (Buffer.byteLength(rawText, "utf8") > MAX_RPC_BODY_BYTES) {
+      return NextResponse.json(
+        { success: false, error: "Request payload exceeds 1 MiB limit." },
+        { status: 413 }
+      );
+    }
+    const rawBody = JSON.parse(rawText);
     const envelope = rpcRequestEnvelopeSchema.safeParse(rawBody);
     if (!envelope.success) {
       return NextResponse.json(
@@ -111,6 +140,11 @@ export async function POST(req: Request) {
       }
     }
 
+    // 4.5. Server-side Mandatory Policy Consent Check for Student Mutations
+    if (authUser?.role === "student" && CONSENT_REQUIRED_STUDENT_ACTIONS.has(action)) {
+      await assertRequiredStudentConsent(authUser.id);
+    }
+
     // 5. Server-side Input Validation (Zod) on untrusted client args
     const validation = validateRpcArgs(action, Array.isArray(args) ? args : []);
     if (!validation.valid) {
@@ -129,7 +163,7 @@ export async function POST(req: Request) {
     // 7. Bot Protection Verification (Turnstile)
     if (BOT_PROTECTED_ACTIONS[action]) {
       const token = req.headers.get("cf-turnstile-response") || turnstileToken;
-      const remoteIp = req.headers.get("x-forwarded-for") ?? undefined;
+      const remoteIp = getClientIp(req);
       const expectedAction = BOT_PROTECTED_ACTIONS[action];
 
       const result = await verifyTurnstileToken({ token, expectedAction, remoteIp });

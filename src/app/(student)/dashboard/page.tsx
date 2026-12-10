@@ -90,10 +90,13 @@ export default function DashboardPage() {
             studentBatchLabel = `${range.startYear}-${range.endYear}`;
           }
 
-          const specializations = profileData.student_profiles?.specializations || [];
-          
+          const profObj = Array.isArray(profileData.student_profiles)
+            ? profileData.student_profiles[0]
+            : profileData.student_profiles;
+          const specializations = profObj?.specializations || [];
+
           let placementGroup = "";
-          const rawPref = profileData.student_preferences?.work_mode_preference || "";
+          const rawPref = profObj?.work_mode_preference || profileData.student_preferences?.work_mode_preference || "";
           if (rawPref.trim().startsWith('{')) {
             try {
               const parsed = JSON.parse(rawPref);

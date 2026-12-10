@@ -60,7 +60,7 @@ export async function proxy(request: NextRequest) {
       "img-src 'self' data: blob: https:",
       "connect-src 'self' https://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:* https://challenges.cloudflare.com",
       "frame-src 'self' https://challenges.cloudflare.com https://drive.google.com https://docs.google.com",
-      "object-src 'self'",
+      "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
       "frame-ancestors 'self'",

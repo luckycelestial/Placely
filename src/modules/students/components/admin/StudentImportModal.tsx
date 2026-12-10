@@ -2,9 +2,9 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { LuX, LuUpload, LuArrowRight, LuCheck } from "react-icons/lu";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
+import { parseSpreadsheetToGrid } from "@/shared/utils/spreadsheet-import";
 import { STUDENT_FIELDS, type ColumnMapping } from "../../types";
 import { db } from "@/shared/api-client";
 
@@ -105,30 +105,16 @@ export function StudentImportModal({
     setMappings(autoMappings);
   }, []);
 
-  const handleBulkUploadFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBulkUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
-
-    reader.onload = (event) => {
-      let rawGridData: unknown[][] = [];
-
-      if (isExcel) {
-        const buffer = event.target?.result as ArrayBuffer;
-        const workbook = XLSX.read(buffer, { type: 'array' });
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" }) as unknown[][];
-        
-        rawGridData = jsonData.filter(row => row.some(cell => cell !== "" && cell !== null && cell !== undefined));
-      } else {
-        const text = event.target?.result as string;
-        const lines = text.split("\n").map(row => row.trim()).filter(row => row);
-        rawGridData = lines.map(line => line.split(",").map(cell => cell.trim()));
+    try {
+      const rawGridData = await parseSpreadsheetToGrid(file);
+      if (rawGridData.length === 0) {
+        toast.error("The uploaded spreadsheet has no rows.");
+        return;
       }
-
-      if (rawGridData.length === 0) return;
 
       const firstCell = String(rawGridData[0]?.[0] || '');
       const looksLikeData = /^[A-Z0-9]{6,12}$/i.test(firstCell) || /^[0-9]+$/.test(firstCell) || firstCell === '';
@@ -136,10 +122,10 @@ export function StudentImportModal({
       setRawSheetData(rawGridData);
       setHasHeaders(initialHasHeaders);
       processSheetData(rawGridData, initialHasHeaders);
-    };
-
-    if (isExcel) reader.readAsArrayBuffer(file);
-    else reader.readAsText(file);
+    } catch (err) {
+      console.error("Failed to parse student import file:", err);
+      toast.error(err instanceof Error ? err.message : "Could not read file. Please upload a valid .xlsx or .csv file.");
+    }
   };
 
   const handleBulkImportConfirm = async () => {
@@ -219,7 +205,7 @@ export function StudentImportModal({
               Select File
               <input 
                 type="file" 
-                accept=".csv,.xlsx,.xls" 
+                accept=".csv,.xlsx"
                 className="hidden" 
                 onChange={handleBulkUploadFile} 
               />

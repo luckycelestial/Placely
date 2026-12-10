@@ -14,6 +14,23 @@ export interface ScheduledEvent {
   scheduledTime: number;
 }
 
+async function timingSafeBearerMatch(authHeader: string | null, secret: string): Promise<boolean> {
+  if (!authHeader || !secret) return false;
+  const expected = `Bearer ${secret}`;
+  const encoder = new TextEncoder();
+  const [aDigest, bDigest] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(authHeader)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+  const a = new Uint8Array(aDigest);
+  const b = new Uint8Array(bDigest);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
 export default {
   /**
    * HTTP handler:
@@ -32,7 +49,7 @@ export default {
 
     if (request.method === "POST" && (url.pathname === "/wake" || url.pathname === "/process" || url.pathname === "/api/cron/process-jobs")) {
       const authHeader = request.headers.get("Authorization");
-      if (!authHeader || authHeader !== `Bearer ${env.QUEUE_SECRET_KEY}`) {
+      if (!(await timingSafeBearerMatch(authHeader, env.QUEUE_SECRET_KEY))) {
         return new Response("Unauthorized", { status: 401 });
       }
 

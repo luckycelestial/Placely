@@ -59,10 +59,10 @@ export default function SettingsPage() {
             toast.info("Authentication is managed via your institutional Google Workspace SSO."),
         },
         {
-          label: "Notification Preferences",
+          label: "Placement Alerts & Notices",
           icon: LuBell,
-          description: "View placement alerts, drive updates, and announcements",
-          onSelect: () => router.push("/notifications"),
+          description: "View placement alerts, drive updates, and announcements on your dashboard",
+          onSelect: () => router.push("/dashboard"),
         },
       ],
     },

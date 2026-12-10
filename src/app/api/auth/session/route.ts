@@ -8,6 +8,7 @@ import {
   setSessionCookiesOnResponse,
   clearSessionCookiesOnResponse,
   AUTH_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
   extractCookieToken,
 } from "@/modules/auth/server";
 
@@ -19,6 +20,11 @@ export const runtime = "nodejs";
  */
 export async function GET(req: Request) {
   try {
+    const rl = checkRateLimit({ key: `auth-session-get:${getClientIp(req)}`, limit: 60, windowMs: 60_000 });
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl.retryAfterSeconds, { authenticated: false, role: "guest" });
+    }
+
     const authResult = await resolveRequestAuth(req);
     const { authUser } = authResult;
 
@@ -54,10 +60,29 @@ export async function POST(req: Request) {
       return rateLimitExceededResponse(rl.retryAfterSeconds, { authenticated: false, role: "guest" });
     }
 
+    const origin = req.headers.get("origin");
+    if (origin) {
+      const expectedOrigin = new URL(req.url).origin;
+      if (origin !== expectedOrigin) {
+        return NextResponse.json(
+          { authenticated: false, role: "guest", error: "Cross-origin session mutation rejected" },
+          { status: 403 }
+        );
+      }
+    }
+
     const body = await req.json().catch(() => ({}));
     const accessToken = typeof body?.access_token === "string" ? body.access_token.trim() : "";
-    const refreshToken = typeof body?.refresh_token === "string" ? body.refresh_token.trim() : undefined;
-    const expiresIn = typeof body?.expires_in === "number" ? body.expires_in : undefined;
+    const rawRefreshToken = typeof body?.refresh_token === "string" ? body.refresh_token.trim() : undefined;
+    if (rawRefreshToken !== undefined && (rawRefreshToken.length < 10 || rawRefreshToken.length > 2048 || /\s/.test(rawRefreshToken))) {
+      return NextResponse.json(
+        { authenticated: false, role: "guest", error: "Invalid refresh token format" },
+        { status: 400 }
+      );
+    }
+    const refreshToken = rawRefreshToken;
+    const rawExpiresIn = typeof body?.expires_in === "number" && Number.isFinite(body.expires_in) ? body.expires_in : undefined;
+    const expiresIn = rawExpiresIn !== undefined ? Math.max(60, Math.min(86_400, Math.floor(rawExpiresIn))) : undefined;
 
     if (!accessToken) {
       return NextResponse.json(
@@ -102,7 +127,19 @@ export async function POST(req: Request) {
  * Clears HttpOnly session cookies on sign-out and revokes the active Supabase session if present.
  */
 export async function DELETE(req: Request) {
-  const accessToken = extractCookieToken(req, AUTH_COOKIE_NAME);
+  const rl = checkRateLimit({ key: `auth-session-del:${getClientIp(req)}`, limit: 20, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSeconds, { authenticated: false, role: "guest" });
+  }
+
+  let accessToken = extractCookieToken(req, AUTH_COOKIE_NAME);
+  if (!accessToken) {
+    const refreshToken = extractCookieToken(req, REFRESH_COOKIE_NAME);
+    if (refreshToken) {
+      const refreshed = await serverDb.auth.refreshSession({ refresh_token: refreshToken }).catch(() => null);
+      accessToken = refreshed?.data?.session?.access_token ?? null;
+    }
+  }
   if (accessToken) {
     await serverDb.auth.admin.signOut(accessToken, "global").catch(() => {});
   }

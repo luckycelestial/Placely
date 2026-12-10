@@ -27,12 +27,7 @@ import { AdminErasureManager } from "@/modules/compliance/components/AdminErasur
 const SECTIONS = [
   { id: "general", title: "General", icon: LuSettings, description: "College identity and basic info." },
   { id: "groups", title: "Groups & Domains", icon: LuLayers, description: "Manage dynamic domains & placement groups." },
-  { id: "branding", title: "Branding", icon: LuPalette, description: "Logos, colors and portal theme." },
-  // { id: "policy", title: "Placement Policy", icon: LuBriefcase, description: "Rules, eligibility and thresholds." },
-  { id: "roles", title: "Roles & Access", icon: LuShield, description: "Manage staff roles and permissions." },
-  { id: "notifications", title: "Notifications", icon: LuBell, description: "Email and SMS templates." },
   { id: "privacy", title: "Privacy & Erasure", icon: LuShield, description: "Review student data erasure requests." },
-  { id: "security", title: "Security", icon: LuLock, description: "Authentication and session rules." }
 ];
 
 export default function SettingsPage() {
@@ -269,6 +264,7 @@ export default function SettingsPage() {
                                 await updateSystemSettings({ isAcademicYearCompleted: false });
                                 toast.success("Academic year set to In-Progress");
                               } catch (err) {
+                                setIsCompleted(true);
                                 console.error(err);
                                 toast.error("Failed to update setting");
                               }
@@ -296,6 +292,7 @@ export default function SettingsPage() {
                                 await updateSystemSettings({ isAcademicYearCompleted: true });
                                 toast.success("Academic year marked as Completed");
                               } catch (err) {
+                                setIsCompleted(false);
                                 console.error(err);
                                 toast.error("Failed to update setting");
                               }

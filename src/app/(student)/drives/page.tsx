@@ -130,6 +130,8 @@ export default function JobDrivesPage() {
     const backlogsVal = studentProfile?.active_arrears ?? 0;
     const historyVal = studentProfile?.history_of_backlogs ?? false;
     return {
+      id: studentProfile?.id || getActiveStudentId() || "",
+      registerNumber: studentProfile?.register_number || "",
       branch: studentProfile?.department || "",
       cgpa: parseFloat(String(cgpaVal)),
       backlogs: Number(backlogsVal),

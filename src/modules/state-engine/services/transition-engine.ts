@@ -13,6 +13,13 @@ import type {
   CanonicalStudentPlacementStatus,
 } from '../types';
 
+export function parseNumericCtc(ctc: unknown): number {
+  if (typeof ctc === 'number') return Number.isFinite(ctc) ? ctc : 0;
+  if (typeof ctc !== 'string') return 0;
+  const match = ctc.match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+}
+
 /**
  * Recomputes and updates a student's placement status based on confirmed accepted offers and active applications.
  * Guarantees that placement_status is strictly derived from verified facts, never loose stage names.
@@ -231,9 +238,18 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
         });
 
         if (acceptedOtherOffers.length >= policy.maxOffersAllowed) {
-          const multiplier = Number(policy.upgradePolicyCtcMultiplier ?? 1.5);
+          const rawMultiplier = policy.upgradePolicyCtcMultiplier;
+          const multiplier =
+            rawMultiplier !== null && rawMultiplier !== undefined ? Number(rawMultiplier) : 1.5;
+          if (!Number.isFinite(multiplier) || multiplier <= 0) {
+            throw new AppError(
+              `Placement policy limit reached (${acceptedOtherOffers.length}/${policy.maxOffersAllowed} accepted offers; upgrade multiplier is disabled).`,
+              403,
+              'POLICY_LIMIT_REACHED'
+            );
+          }
           const currentMaxCtc = Math.max(...acceptedOtherOffers.map((o) => Number(o.packageCtc)));
-          const newCtc = parseFloat(String(app.drive.packageCtc || '0').replace(/[^0-9.]/g, '')) || 0;
+          const newCtc = parseNumericCtc(app.drive.packageCtc);
           if (newCtc < currentMaxCtc * multiplier) {
             throw new AppError(
               `Placement policy limit reached (${acceptedOtherOffers.length}/${policy.maxOffersAllowed} accepted offers; upgrade requires CTC >= ${(currentMaxCtc * multiplier).toFixed(2)} LPA).`,
@@ -284,11 +300,8 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
         });
 
         if (!existingOffer) {
-          let numericCtc = 6.0;
-          if (app.drive.packageCtc) {
-            const parsed = parseFloat(String(app.drive.packageCtc).replace(/[^0-9.]/g, ''));
-            if (!isNaN(parsed) && parsed > 0) numericCtc = parsed;
-          }
+          const parsed = parseNumericCtc(app.drive.packageCtc);
+          const numericCtc = parsed > 0 ? parsed : 6.0;
 
           await tx.offer.create({
             data: {
@@ -336,11 +349,8 @@ export async function transitionApplication(req: TransitionRequest): Promise<Tra
             },
           });
         } else {
-          let numericCtc = 6.0;
-          if (app.drive.packageCtc) {
-            const parsed = parseFloat(String(app.drive.packageCtc).replace(/[^0-9.]/g, ''));
-            if (!isNaN(parsed) && parsed > 0) numericCtc = parsed;
-          }
+          const parsed = parseNumericCtc(app.drive.packageCtc);
+          const numericCtc = parsed > 0 ? parsed : 6.0;
           await tx.offer.create({
             data: {
               studentId,

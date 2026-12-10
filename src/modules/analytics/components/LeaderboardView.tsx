@@ -46,12 +46,28 @@ export function LeaderboardView() {
         const offers = data.offers || [];
         const apps = data.applications || [];
 
-        // Build data structure
+        const profileByStudent = new Map<string, any>();
+        for (const p of profiles as any[]) {
+          if (p.student_id && !profileByStudent.has(p.student_id)) {
+            profileByStudent.set(p.student_id, p);
+          }
+        }
+        const projectCountByStudent = new Map<string, number>();
+        for (const p of projects as any[]) {
+          if (p.student_id) projectCountByStudent.set(p.student_id, (projectCountByStudent.get(p.student_id) || 0) + 1);
+        }
+        const offerCountByStudent = new Map<string, number>();
+        for (const o of offers as any[]) {
+          if (o.student_id) offerCountByStudent.set(o.student_id, (offerCountByStudent.get(o.student_id) || 0) + 1);
+        }
+        const appCountByStudent = new Map<string, number>();
+        for (const a of apps as any[]) {
+          if (a.student_id) appCountByStudent.set(a.student_id, (appCountByStudent.get(a.student_id) || 0) + 1);
+        }
+
+        // Build data structure in O(N)
         const formatted: StudentLeaderboardRow[] = (students as any[]).map((s: any) => {
-          const profile = (profiles as any[]).find((p: any) => p.student_id === s.id);
-          const sProj = (projects as any[]).filter((p: any) => p.student_id === s.id);
-          const sOff = (offers as any[]).filter((o: any) => o.student_id === s.id);
-          const sApps = (apps as any[]).filter((a: any) => a.student_id === s.id);
+          const profile = profileByStudent.get(s.id);
 
           return {
             id: s.id,
@@ -59,9 +75,9 @@ export function LeaderboardView() {
             department: s.department || "N/A",
             year: Number(s.year) || 2026,
             leetcodeCount: profile?.leetcode_count || 0,
-            projectsCount: sProj.length,
-            offersCount: sOff.length,
-            applicationsCount: sApps.length
+            projectsCount: projectCountByStudent.get(s.id) || 0,
+            offersCount: offerCountByStudent.get(s.id) || 0,
+            applicationsCount: appCountByStudent.get(s.id) || 0,
           };
         });
 

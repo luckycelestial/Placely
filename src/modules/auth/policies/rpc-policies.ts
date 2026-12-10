@@ -310,9 +310,22 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
         return true;
       },
       sanitizeArgs: (user, args) => {
-        const raw = args[0] && typeof args[0] === "object" && !Array.isArray(args[0])
-          ? (args[0] as Record<string, unknown>)
-          : {};
+        let raw: Record<string, unknown> = {};
+        if (args[0] && typeof args[0] === "object" && !Array.isArray(args[0])) {
+          raw = args[0] as Record<string, unknown>;
+        } else if (typeof args[0] === "string" && typeof args[2] === "string") {
+          // Support legacy 6-element positional tuple [studentId, documentType, title, url, verificationStatus?, metadata?]
+          const extra = args[5] && typeof args[5] === "object" && !Array.isArray(args[5])
+            ? (args[5] as Record<string, unknown>)
+            : {};
+          raw = {
+            ...extra,
+            student_id: args[0],
+            document_type: args[1],
+            title: args[2],
+            url: args[3],
+          };
+        }
         if (!isPrivilegedStaffRole(user.role)) {
           const safe = stripDocumentVerificationMetadata(raw);
           safe.student_id = user.studentId;

@@ -34,6 +34,7 @@ export {
 } from './domain/transition-rules';
 
 export {
+  parseNumericCtc,
   recalculateStudentPlacementStatus,
   transitionApplication,
   bulkTransitionApplications,

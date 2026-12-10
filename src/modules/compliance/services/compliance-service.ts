@@ -1,4 +1,5 @@
 import "server-only";
+import { AppError } from "@/shared/errors/api-error";
 import {
   buildStudentDataExport,
   createErasureRequestRecord,
@@ -97,4 +98,19 @@ export async function processDueErasureOperations(deps?: ErasureExternalDeps) {
 
 export async function runTransientRetentionCleanup(batchSize = 500) {
   return purgeExpiredTransientRecords(batchSize);
+}
+
+/**
+ * Enforces that a student user has accepted the current required Privacy Policy
+ * and Terms of Service versions before performing protected portal mutations.
+ */
+export async function assertRequiredStudentConsent(userId: string): Promise<void> {
+  const status = await getConsentStatusForUser(userId);
+  if (status.requiresRenewal) {
+    throw new AppError(
+      "Active Privacy Policy and Terms of Service consent is required before performing this action.",
+      403,
+      "CONSENT_REQUIRED"
+    );
+  }
 }

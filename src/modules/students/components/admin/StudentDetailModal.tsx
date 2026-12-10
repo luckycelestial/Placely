@@ -40,7 +40,14 @@ export function StudentDetailModal({
 
   const handleGenerateReport = async () => {
     try {
-      const blob = await db.generateStudentReport(student.id);
+      const response = await fetch(`/api/reports/student/${encodeURIComponent(student.id)}`, {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error(`Report request failed (${response.status})`);
+      }
+      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

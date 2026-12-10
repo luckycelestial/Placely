@@ -10,7 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
+import { parseSpreadsheetToGrid } from "@/shared/utils/spreadsheet-import";
 import type { CompanyDialogData } from "./company-dialog";
 import type { AdminStudent } from "@/modules/students";
 import type { Stage } from "@/modules/state-engine";
@@ -229,55 +229,47 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
     }
   };
 
-  const handleExcelUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1 });
-        
-        const foundRegNos = new Set<string>();
-        
-        data.forEach(row => {
-          if (Array.isArray(row)) {
-            row.forEach(cell => {
-              if (cell !== undefined && cell !== null) {
-                const str = String(cell).trim();
-                if (str) foundRegNos.add(str);
-              }
-            });
-          }
-        });
+    try {
+      const data = await parseSpreadsheetToGrid(file);
+      const foundRegNos = new Set<string>();
 
-        const imported = allStudents.filter(s => 
-          s.regNo && foundRegNos.has(String(s.regNo).trim())
-        );
-
-        if (imported.length === 0) {
-          toast.error("No matching students found in the uploaded file.");
-          return;
+      data.forEach(row => {
+        if (Array.isArray(row)) {
+          row.forEach(cell => {
+            if (cell !== undefined && cell !== null) {
+              const str = String(cell).trim();
+              if (str) foundRegNos.add(str);
+            }
+          });
         }
+      });
 
-        setSelectedStudents(prev => {
-          const currentIds = new Set(prev.map(s => s.id));
-          const toAdd = imported.filter(s => !currentIds.has(s.id));
-          return [...prev, ...toAdd];
-        });
+      const imported = allStudents.filter(s =>
+        s.regNo && foundRegNos.has(String(s.regNo).trim())
+      );
 
-        toast.success(`Successfully imported ${imported.length} students from ${file.name}`);
-      } catch (err) {
-        console.error("Failed to parse Excel file:", err);
-        toast.error("Failed to parse Excel file. Please ensure it is a valid format.");
+      if (imported.length === 0) {
+        toast.error("No matching students found in the uploaded file.");
+        return;
       }
-    };
-    reader.readAsBinaryString(file);
-    e.target.value = "";
+
+      setSelectedStudents(prev => {
+        const currentIds = new Set(prev.map(s => s.id));
+        const toAdd = imported.filter(s => !currentIds.has(s.id));
+        return [...prev, ...toAdd];
+      });
+
+      toast.success(`Successfully imported ${imported.length} students from ${file.name}`);
+    } catch (err) {
+      console.error("Failed to parse Excel file:", err);
+      toast.error(err instanceof Error ? err.message : "Failed to parse Excel file. Please ensure it is a valid format.");
+    } finally {
+      e.target.value = "";
+    }
   };
 
   const onFormSubmit = async (data: DriveFormValues) => {
@@ -798,7 +790,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                         Import Excel
                         <input
                           type="file"
-                          accept=".xlsx,.xls,.csv"
+                          accept=".xlsx,.csv"
                           onChange={handleExcelUpload}
                           className="hidden"
                         />

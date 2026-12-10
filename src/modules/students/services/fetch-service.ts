@@ -234,7 +234,7 @@ export async function getAllStudents(options?: {
 }) {
   const isLightweight = !!options?.lightweight;
   const skip = options?.offset || 0;
-  const take = options?.limit !== undefined ? options.limit : Math.min(options?.limit || 100, 500);
+  const take = Math.min(Math.max(1, options?.limit ?? 100), 500);
 
   const where: Prisma.StudentWhereInput = {};
   if (options?.year) {

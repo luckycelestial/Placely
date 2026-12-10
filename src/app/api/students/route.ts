@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { handleApiError } from '@/shared/errors/api-error';
+import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/shared/security/rate-limit';
 import {
   applyAuthCookiesToResponse,
   resolveRequestAuth,
@@ -12,6 +13,9 @@ export const runtime = 'nodejs';
 export async function GET(req: Request) {
   let authResult: ResolvedRequestAuth | null = null;
   try {
+    const rl = checkRateLimit({ key: `students-dir:${getClientIp(req)}`, limit: 60, windowMs: 60_000 });
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds, { data: [] });
+
     authResult = await resolveRequestAuth(req);
     const { authUser } = authResult;
     if (!authUser || (authUser.role !== 'admin' && authUser.role !== 'staff')) {

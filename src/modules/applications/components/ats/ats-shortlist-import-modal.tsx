@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import * as XLSX from "xlsx";
+import { parseSpreadsheetToObjects } from "@/shared/utils/spreadsheet-import";
 import {
   LuX,
   LuUpload,
@@ -86,24 +86,20 @@ export function AtsShortlistImportModal({
     if (!file) return;
 
     try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
-      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-      const parsed = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "" });
+      const { headers: detectedHeaders, rows: parsed } = await parseSpreadsheetToObjects(file);
 
       if (parsed.length === 0) {
         toast.error("The uploaded spreadsheet has no rows.");
         return;
       }
 
-      const detectedHeaders = Object.keys(parsed[0]);
       setFileName(file.name);
       setHeaders(detectedHeaders);
       setRows(parsed);
       setRegCol(detectRegNoColumn(detectedHeaders));
     } catch (err) {
       console.error("Failed to parse shortlist spreadsheet:", err);
-      toast.error("Could not read file. Please upload a valid .xlsx or .csv file.");
+      toast.error(err instanceof Error ? err.message : "Could not read file. Please upload a valid .xlsx or .csv file.");
     }
   };
 
@@ -263,7 +259,7 @@ export function AtsShortlistImportModal({
           </span>
           <input
             type="file"
-            accept=".xlsx,.xls,.csv"
+            accept=".xlsx,.csv"
             onChange={handleFileChange}
             className="hidden"
           />

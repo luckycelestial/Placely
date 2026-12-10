@@ -155,7 +155,7 @@ export async function findStudentApplications(studentId: string) {
   if (!studentId || studentId.trim() === '') return [];
   try {
     const rows = await prisma.application.findMany({
-      where: { studentId },
+      where: { studentId, deletedAt: null },
       include: {
         drive: {
           select: {
@@ -220,7 +220,7 @@ export async function findStudentApplications(studentId: string) {
 export async function findStudentAppliedDriveIds(studentId: string): Promise<string[]> {
   if (!studentId || studentId.trim() === '') return [];
   const rows = await prisma.application.findMany({
-    where: { studentId },
+    where: { studentId, deletedAt: null },
     select: { driveId: true },
   });
   return rows.map((a) => a.driveId);
@@ -282,6 +282,9 @@ export async function createApplicationAtomic(params: {
 
   try {
     return await prisma.$transaction(async (tx) => {
+      // Acquire row-level lock on student to serialize concurrent apply/acceptOffer transactions
+      await tx.$queryRawUnsafe('SELECT id FROM public.students WHERE id = $1::uuid FOR UPDATE', studentId);
+
       if (validateBeforeCreate) {
         const [drive, studentRow, activePolicy] = await Promise.all([
           tx.jobDrive.findFirst({
@@ -313,7 +316,7 @@ export async function createApplicationAtomic(params: {
                 take: 1,
               },
               offers: {
-                where: { deletedAt: null, acceptanceStatus: 'accepted' },
+                where: { deletedAt: null, acceptanceStatus: 'accepted', offerStatus: { not: 'revoked' } },
                 select: { id: true, packageCtc: true },
               },
             },
@@ -476,14 +479,40 @@ export async function updateOfferRecord(
     data.joinedAt = updates.joining_date ? new Date(updates.joining_date) : null;
   }
 
-  const updated = await prisma.offer.update({
-    where: { id },
-    data,
-  });
+  const updated = await prisma.$transaction(async (tx) => {
+    const offer = await tx.offer.update({
+      where: { id },
+      data,
+    });
 
-  if (updated.studentId && (updates.acceptance_status !== undefined || updates.offer_status !== undefined)) {
-    await recalculateStudentPlacementStatus(updated.studentId);
-  }
+    if (updates.acceptance_status !== undefined || updates.offer_status !== undefined) {
+      const nextAppStatus =
+        offer.offerStatus === 'revoked'
+          ? 'Rejected'
+          : offer.acceptanceStatus === 'accepted'
+          ? 'Accepted'
+          : offer.acceptanceStatus === 'declined'
+          ? 'Withdrawn'
+          : undefined;
+      if (nextAppStatus) {
+        const appWhere = offer.applicationId
+          ? { id: offer.applicationId }
+          : offer.studentId && offer.driveId
+          ? { studentId_driveId: { studentId: offer.studentId, driveId: offer.driveId } }
+          : null;
+        if (appWhere) {
+          await tx.application.updateMany({
+            where: appWhere,
+            data: { status: nextAppStatus, updatedAt: new Date() },
+          });
+        }
+      }
+      if (offer.studentId) {
+        await recalculateStudentPlacementStatus(offer.studentId, tx);
+      }
+    }
+    return offer;
+  });
   return mapOfferToSnake(updated);
 }
 
@@ -651,7 +680,12 @@ export async function bulkInsertOffersWithCompanyResolution(offersData: BulkOffe
   const affectedStudentIds = Array.from(
     new Set(offersPayload.map((o) => o.studentId).filter((id): id is string => Boolean(id)))
   );
-  await Promise.all(affectedStudentIds.map((id) => recalculateStudentPlacementStatus(id)));
+  const RECALC_CHUNK = 5;
+  for (let i = 0; i < affectedStudentIds.length; i += RECALC_CHUNK) {
+    await Promise.all(
+      affectedStudentIds.slice(i, i + RECALC_CHUNK).map((id) => recalculateStudentPlacementStatus(id))
+    );
+  }
 
   return createdOffers.map(mapOfferToSnake);
 }
@@ -732,6 +766,19 @@ export async function reviewOfferApprovalAtomic(params: {
         updatedAt: new Date(),
       },
     });
+
+    const syncedAppStatus = approved ? 'Accepted' : 'Rejected';
+    const appWhere = updated.applicationId
+      ? { id: updated.applicationId }
+      : updated.studentId && updated.driveId
+      ? { studentId_driveId: { studentId: updated.studentId, driveId: updated.driveId } }
+      : null;
+    if (appWhere) {
+      await tx.application.updateMany({
+        where: appWhere,
+        data: { status: syncedAppStatus, updatedAt: new Date() },
+      });
+    }
 
     if (offer.studentId) {
       await recalculateStudentPlacementStatus(offer.studentId, tx);

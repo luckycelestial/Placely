@@ -1,6 +1,7 @@
 import 'server-only';
 import { AppError } from '@/shared/errors/api-error';
 import {
+  parseNumericCtc,
   transitionApplication,
   bulkTransitionApplications,
   safeRemoveDriveStage,
@@ -40,13 +41,6 @@ function parseBatchGraduationYear(batch: string | null | undefined): number | un
   if (!match) return undefined;
   const yr = Number(match[1]);
   return Number.isInteger(yr) && yr >= 2000 ? yr : undefined;
-}
-
-function parseNumericCtc(ctc: unknown): number {
-  if (typeof ctc === 'number') return Number.isFinite(ctc) ? ctc : 0;
-  if (typeof ctc !== 'string') return 0;
-  const match = ctc.match(/\d+(?:\.\d+)?/);
-  return match ? Number(match[0]) : 0;
 }
 
 function assertApplicationEligible(
@@ -152,7 +146,7 @@ function assertApplicationEligible(
         activePolicy.upgradePolicyCtcMultiplier !== null &&
         activePolicy.upgradePolicyCtcMultiplier !== undefined
           ? Number(activePolicy.upgradePolicyCtcMultiplier)
-          : 0;
+          : 1.5;
       const highestAccepted = Math.max(
         0,
         ...student.acceptedOffers.map((o) => parseNumericCtc(o.packageCtc))
@@ -233,8 +227,13 @@ export async function applyToDriveWithForm(params: {
   studentId: string;
   driveId: string;
   responses?: Record<string, unknown>;
+  formResponses?: Record<string, unknown>;
 }) {
-  return submitDriveApplication(params);
+  return submitDriveApplication({
+    studentId: params.studentId,
+    driveId: params.driveId,
+    responses: params.responses ?? params.formResponses ?? {},
+  });
 }
 
 export async function updateApplicationStage(id: string, stageId: string, actorId?: string, force?: boolean) {

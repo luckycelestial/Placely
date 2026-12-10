@@ -3,6 +3,14 @@ import { handleApiError } from "@/shared/errors/api-error";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
 import { verifyTurnstileToken } from "@/infrastructure/integrations";
 
+const ALLOWED_TURNSTILE_ACTIONS = new Set([
+  "login",
+  "job_apply",
+  "offer_accept",
+  "profile_update",
+  "document_upload",
+]);
+
 export async function POST(req: Request) {
   try {
     const rl = checkRateLimit({ key: `turnstile:${getClientIp(req)}`, limit: 20, windowMs: 60_000 });
@@ -10,11 +18,11 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const { token, action } = body;
-    const remoteIp = req.headers.get("x-forwarded-for") ?? undefined;
+    const remoteIp = getClientIp(req);
 
-    if (!token || !action) {
+    if (!token || typeof action !== "string" || !ALLOWED_TURNSTILE_ACTIONS.has(action)) {
       return NextResponse.json(
-        { ok: false, error: "Missing Turnstile token or action" },
+        { ok: false, error: "Invalid or missing Turnstile token or action" },
         { status: 400 }
       );
     }

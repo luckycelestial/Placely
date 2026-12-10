@@ -33,7 +33,12 @@ export function getClientIp(req: Request): string {
   const cfIp = req.headers.get("cf-connecting-ip");
   if (cfIp) return cfIp.trim();
   const xff = req.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
+  if (xff) {
+    // Use rightmost entry appended by the trusted reverse proxy (Caddy/Cloudflare)
+    // rather than leftmost client-supplied header values.
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
   const realIp = req.headers.get("x-real-ip");
   if (realIp) return realIp.trim();
   return "local";
