@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <main id="main-content" className="min-h-screen bg-background text-foreground py-12 px-4 sm:px-6 lg:px-8">
+    <main id="main-content" className="h-screen overflow-y-auto bg-background text-foreground py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
