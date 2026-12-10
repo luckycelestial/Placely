@@ -1,10 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  S3BackupClient,
+  createBackupStorageClient,
   decryptArchiveFile,
   encryptArchiveFile,
-  getS3ConfigFromEnv,
   pruneRemoteBackups,
 } from "./backup-lib";
 
@@ -29,13 +28,12 @@ async function runUpload() {
     throw new Error("BACKUP_ENCRYPTION_KEY must be set.");
   }
 
-  const s3Cfg = getS3ConfigFromEnv(process.env);
-  const client = new S3BackupClient(s3Cfg);
+  const { client, prefix, provider } = createBackupStorageClient(process.env);
   const retentionCount = Number(process.env.BACKUP_RETENTION_COUNT || "14");
 
   const encPath = `${inputPath}.enc`;
   const shaPath = `${encPath}.sha256`;
-  const objectKey = `${s3Cfg.prefix}placely_${stamp}.dump.enc`;
+  const objectKey = `${prefix}placely_${stamp}.dump.enc`;
   const shaKey = `${objectKey}.sha256`;
 
   try {
@@ -63,11 +61,12 @@ async function runUpload() {
     }
 
     // Prune older managed backups ONLY after upload + HEAD verification succeed
-    const pruned = await pruneRemoteBackups(client, s3Cfg.prefix, retentionCount);
+    const pruned = await pruneRemoteBackups(client, prefix, retentionCount);
 
     console.log(
       JSON.stringify({
         status: "SUCCESS",
+        provider,
         objectKey,
         encryptedBytes,
         sha256Prefix: sha256.slice(0, 12),
@@ -96,8 +95,7 @@ async function runDownload() {
     throw new Error("BACKUP_ENCRYPTION_KEY must be set.");
   }
 
-  const s3Cfg = getS3ConfigFromEnv(process.env);
-  const client = new S3BackupClient(s3Cfg);
+  const { client } = createBackupStorageClient(process.env);
 
   const encTmp = `${outputPath}.enc`;
   try {

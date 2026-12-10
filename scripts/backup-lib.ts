@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { google, type drive_v3 } from "googleapis";
 
 const MAGIC_HEADER = Buffer.from("PLCENC01", "ascii"); // 8 bytes
 const SALT_BYTES = 16;
@@ -340,8 +342,202 @@ export class S3BackupClient {
   }
 }
 
+export interface BackupStorageClient {
+  putObject(key: string, body: Buffer, contentType?: string): Promise<void>;
+  headObject(key: string): Promise<{ contentLength: number }>;
+  getObject(key: string): Promise<Buffer>;
+  listObjects(prefix: string): Promise<RemoteBackupObject[]>;
+  deleteObject(key: string): Promise<void>;
+}
+
+export class GoogleDriveBackupClient implements BackupStorageClient {
+  private readonly drive: drive_v3.Drive;
+  private readonly rootFolderId: string;
+  private readonly folderName: string;
+  private cachedFolderId: string | null = null;
+
+  constructor(env: NodeJS.ProcessEnv = process.env) {
+    const mode = (env.GOOGLE_DRIVE_AUTH_MODE || "service_account").trim().toLowerCase();
+    const rootFolderId = (env.BACKUP_DRIVE_FOLDER_ID || env.GOOGLE_DRIVE_ROOT_FOLDER_ID || "").trim();
+    if (!rootFolderId) {
+      throw new Error("GOOGLE_DRIVE_ROOT_FOLDER_ID or BACKUP_DRIVE_FOLDER_ID must be set for Google Drive backups.");
+    }
+    this.rootFolderId = rootFolderId;
+    this.folderName = (env.BACKUP_DRIVE_FOLDER_NAME || "Placely_DB_Backups").trim();
+
+    if (mode === "oauth") {
+      const clientId = (env.GOOGLE_CLIENT_ID || "").trim();
+      const clientSecret = (env.GOOGLE_CLIENT_SECRET || "").trim();
+      const refreshToken = (env.GOOGLE_REFRESH_TOKEN || "").trim();
+      if (!clientId || !clientSecret || !refreshToken) {
+        throw new Error("GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REFRESH_TOKEN are required for OAuth Drive backups.");
+      }
+      const oauth2 = new google.auth.OAuth2(clientId, clientSecret);
+      oauth2.setCredentials({ refresh_token: refreshToken });
+      this.drive = google.drive({ version: "v3", auth: oauth2 });
+    } else {
+      const email = (env.GOOGLE_SERVICE_ACCOUNT_EMAIL || "").trim();
+      const privateKey = (env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY || "").replace(/\\n/g, "\n").trim();
+      if (!email || !privateKey) {
+        throw new Error("GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY are required for service_account Drive backups.");
+      }
+      const auth = new google.auth.JWT({
+        email,
+        key: privateKey,
+        scopes: ["https://www.googleapis.com/auth/drive"],
+      });
+      this.drive = google.drive({ version: "v3", auth });
+    }
+  }
+
+  private async ensureBackupFolderId(): Promise<string> {
+    if (this.cachedFolderId) return this.cachedFolderId;
+    if (process.env.BACKUP_DRIVE_FOLDER_ID?.trim()) {
+      this.cachedFolderId = process.env.BACKUP_DRIVE_FOLDER_ID.trim();
+      return this.cachedFolderId;
+    }
+
+    const escaped = this.folderName.replace(/'/g, "\\'");
+    const listRes = await this.drive.files.list({
+      q: `'${this.rootFolderId}' in parents and name = '${escaped}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+      fields: "files(id, name)",
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      pageSize: 5,
+    });
+    const existing = listRes.data.files?.[0]?.id;
+    if (existing) {
+      this.cachedFolderId = existing;
+      return existing;
+    }
+
+    const created = await this.drive.files.create({
+      requestBody: {
+        name: this.folderName,
+        mimeType: "application/vnd.google-apps.folder",
+        parents: [this.rootFolderId],
+      },
+      fields: "id",
+      supportsAllDrives: true,
+    });
+    if (!created.data.id) {
+      throw new Error("Failed to create Google Drive backup folder.");
+    }
+    this.cachedFolderId = created.data.id;
+    return created.data.id;
+  }
+
+  private async findFileByName(name: string): Promise<drive_v3.Schema$File | null> {
+    const folderId = await this.ensureBackupFolderId();
+    const escaped = name.replace(/'/g, "\\'");
+    const res = await this.drive.files.list({
+      q: `'${folderId}' in parents and name = '${escaped}' and trashed = false`,
+      fields: "files(id, name, size, modifiedTime)",
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+      pageSize: 5,
+    });
+    return res.data.files?.[0] || null;
+  }
+
+  async putObject(key: string, body: Buffer, contentType = "application/octet-stream"): Promise<void> {
+    const folderId = await this.ensureBackupFolderId();
+    const fileName = path.basename(key);
+    const existing = await this.findFileByName(fileName);
+    if (existing?.id) {
+      await this.drive.files.update({
+        fileId: existing.id,
+        media: { mimeType: contentType, body: Readable.from(body) },
+        supportsAllDrives: true,
+      });
+      return;
+    }
+    await this.drive.files.create({
+      requestBody: { name: fileName, parents: [folderId] },
+      media: { mimeType: contentType, body: Readable.from(body) },
+      fields: "id",
+      supportsAllDrives: true,
+    });
+  }
+
+  async headObject(key: string): Promise<{ contentLength: number }> {
+    const file = await this.findFileByName(path.basename(key));
+    if (!file) {
+      throw new Error(`Google Drive backup object not found for key '${key}'.`);
+    }
+    return { contentLength: Number(file.size || 0) };
+  }
+
+  async getObject(key: string): Promise<Buffer> {
+    const file = await this.findFileByName(path.basename(key));
+    if (!file?.id) {
+      throw new Error(`Google Drive backup object not found for key '${key}'.`);
+    }
+    const res = await this.drive.files.get(
+      { fileId: file.id, alt: "media", supportsAllDrives: true },
+      { responseType: "arraybuffer" }
+    );
+    return Buffer.from(res.data as ArrayBuffer);
+  }
+
+  async listObjects(prefix: string): Promise<RemoteBackupObject[]> {
+    const folderId = await this.ensureBackupFolderId();
+    const results: RemoteBackupObject[] = [];
+    let pageToken: string | undefined;
+
+    for (let page = 0; page < 50; page++) {
+      const res = await this.drive.files.list({
+        q: `'${folderId}' in parents and trashed = false`,
+        fields: "nextPageToken, files(id, name, size, modifiedTime)",
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+        pageSize: 200,
+        pageToken,
+      });
+      for (const f of res.data.files || []) {
+        if (f.name) {
+          results.push({
+            key: `${prefix}${f.name}`,
+            size: Number(f.size || 0),
+            lastModified: f.modifiedTime || "",
+          });
+        }
+      }
+      if (!res.data.nextPageToken) break;
+      pageToken = res.data.nextPageToken;
+    }
+
+    return results;
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    const file = await this.findFileByName(path.basename(key));
+    if (!file?.id) return;
+    await this.drive.files.delete({ fileId: file.id, supportsAllDrives: true });
+  }
+}
+
+export function createBackupStorageClient(env: NodeJS.ProcessEnv = process.env): {
+  client: BackupStorageClient;
+  prefix: string;
+  provider: "s3" | "google_drive";
+} {
+  const explicitProvider = (env.BACKUP_STORAGE_PROVIDER || "").trim().toLowerCase();
+  const hasS3 = Boolean((env.BACKUP_S3_ENDPOINT || "").trim() && (env.BACKUP_S3_BUCKET || "").trim());
+  const hasDrive = Boolean((env.BACKUP_DRIVE_FOLDER_ID || env.GOOGLE_DRIVE_ROOT_FOLDER_ID || "").trim());
+  const rawPrefix = (env.BACKUP_S3_PREFIX || "placely-db-backups/").trim().replace(/^\/+/, "");
+  const prefix = rawPrefix && !rawPrefix.endsWith("/") ? `${rawPrefix}/` : rawPrefix;
+
+  if (explicitProvider === "google_drive" || (!explicitProvider && !hasS3 && hasDrive)) {
+    return { client: new GoogleDriveBackupClient(env), prefix, provider: "google_drive" };
+  }
+
+  const s3Cfg = getS3ConfigFromEnv(env);
+  return { client: new S3BackupClient(s3Cfg), prefix: s3Cfg.prefix, provider: "s3" };
+}
+
 export async function pruneRemoteBackups(
-  client: S3BackupClient,
+  client: BackupStorageClient,
   prefix: string,
   retentionCount: number
 ): Promise<string[]> {

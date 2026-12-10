@@ -3,10 +3,9 @@ import { execSync } from "node:child_process";
 import dotenv from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import {
-  S3BackupClient,
+  createBackupStorageClient,
   decryptArchiveFile,
   encryptArchiveFile,
-  getS3ConfigFromEnv,
 } from "./backup-lib";
 
 dotenv.config({ path: ".env.local", quiet: true });
@@ -83,8 +82,7 @@ async function main() {
     if (remoteKey) {
       const encryptionKey = process.env.BACKUP_ENCRYPTION_KEY || "";
       if (!encryptionKey) throw new Error("BACKUP_ENCRYPTION_KEY is required to decrypt off-VM backup.");
-      const s3Cfg = getS3ConfigFromEnv(process.env);
-      const client = new S3BackupClient(s3Cfg);
+      const { client } = createBackupStorageClient(process.env);
       const [encBuf, shaBuf] = await Promise.all([
         client.getObject(remoteKey),
         client.getObject(`${remoteKey}.sha256`),
