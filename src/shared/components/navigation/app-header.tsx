@@ -160,13 +160,13 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
       </div>
 
       <div className="flex items-center gap-3">
-        <div className="flex items-center bg-surface border border-border-subtle rounded-full px-4 py-2 hidden lg:flex group focus-within:border-primary transition-colors">
+        <div className="flex items-center bg-surface border border-border-subtle rounded-full px-4 py-2 hidden lg:flex group focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
           <LuSearch size={18} className="text-muted group-focus-within:text-primary transition-colors" />
           <input
             type="text"
             placeholder={isAdmin ? "Search students, drives..." : "Search everything..."}
             className={cn(
-              "bg-transparent border-none outline-none px-3 text-xs font-semibold placeholder:text-muted/60",
+              "bg-transparent border-none outline-none focus:outline-none focus-visible:!outline-none px-3 text-xs font-semibold placeholder:text-muted/60",
               isAdmin ? "w-48" : "w-40"
             )}
           />
