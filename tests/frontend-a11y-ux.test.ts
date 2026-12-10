@@ -44,7 +44,7 @@ test("P1-D Frontend Reliability, Accessibility & UX Consistency", async (t) => {
     assert.match(settings, /signOutSession/);
     assert.match(settings, /<button[\s\S]*type="button"/);
     assert.match(settings, /router\.push\("\/profile"\)/);
-    assert.match(settings, /router\.push\("\/notifications"\)/);
+    assert.match(settings, /router\.push\("\/dashboard"\)/);
   });
 
   await t.test("SearchableSelect supports ARIA listbox semantics and Escape dismissal", () => {

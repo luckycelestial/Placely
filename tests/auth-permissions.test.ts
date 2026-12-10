@@ -49,6 +49,12 @@ async function createRealTestIdentity(role: 'admin' | 'student') {
       },
     });
     studentId = student.id;
+    await prisma.userConsent.createMany({
+      data: [
+        { userId, policyType: 'privacy_notice', policyVersion: '2026-12-09', consentCategory: 'required', granted: true },
+        { userId, policyType: 'terms_of_service', policyVersion: '2026-12-09', consentCategory: 'required', granted: true },
+      ],
+    });
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321';

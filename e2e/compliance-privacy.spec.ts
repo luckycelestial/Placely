@@ -6,7 +6,7 @@ test.describe("E2E P0-E Privacy, Terms, Consent, Export & Erasure", () => {
   let admin: SyntheticTestUser;
 
   test.beforeAll(async () => {
-    student = await createSyntheticUser("student");
+    student = await createSyntheticUser("student", { skipConsent: true });
     admin = await createSyntheticUser("admin");
   });
 
@@ -64,9 +64,9 @@ test.describe("E2E P0-E Privacy, Terms, Consent, Export & Erasure", () => {
     await page.getByRole("button", { name: /privacy & erasure/i }).click();
     await expect(page.getByRole("heading", { name: /privacy & erasure requests/i })).toBeVisible();
 
-    const row = page.locator("div", { hasText: "E2E graduation erasure test" }).first();
+    const row = page.locator("div", { hasText: "E2E graduation erasure test" }).filter({ has: page.getByRole("button", { name: /^review$/i }) }).first();
     await expect(row).toBeVisible();
-    await page.getByRole("button", { name: /^review$/i }).first().click();
+    await row.getByRole("button", { name: /^review$/i }).click();
     await expect(page.getByRole("dialog", { name: /review erasure request/i })).toBeVisible();
     await page.getByRole("button", { name: /save decision/i }).click();
     await expect(page.locator("span", { hasText: /^under review$/i }).first()).toBeVisible();

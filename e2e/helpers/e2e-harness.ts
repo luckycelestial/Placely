@@ -56,6 +56,7 @@ export async function createSyntheticUser(
     year: number;
     cgpa: number;
     activeArrears: number;
+    skipConsent: boolean;
   }> = {}
 ): Promise<SyntheticTestUser> {
   assertLocalSafeEnvironment();
@@ -103,6 +104,14 @@ export async function createSyntheticUser(
         verificationStatus: "verified",
       },
     });
+    if (!studentOverrides.skipConsent) {
+      await e2ePrisma.userConsent.createMany({
+        data: [
+          { userId, policyType: "privacy_notice", policyVersion: "2026-12-09", consentCategory: "required", granted: true },
+          { userId, policyType: "terms_of_service", policyVersion: "2026-12-09", consentCategory: "required", granted: true },
+        ],
+      });
+    }
   }
 
   const client = createClient(supabaseUrl, anonKey, {

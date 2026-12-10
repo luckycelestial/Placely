@@ -40,6 +40,12 @@ async function createSecUser(role: "student" | "staff" | "admin") {
       },
     });
     studentId = s.id;
+    await prisma.userConsent.createMany({
+      data: [
+        { userId, policyType: "privacy_notice", policyVersion: "2026-12-09", consentCategory: "required", granted: true },
+        { userId, policyType: "terms_of_service", policyVersion: "2026-12-09", consentCategory: "required", granted: true },
+      ],
+    });
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
@@ -232,7 +238,7 @@ test("P2-C Adversarial Security Assessment", async (t) => {
   });
 
   await t.test("PostgreSQL RLS: Anonymous role cannot read PII tables", async () => {
-    for (const table of ["students", "users", "applications", "offers", "audit_logs"]) {
+    for (const table of ["students", "users", "applications", "offers", "audit_logs", "student_projects", "settings"]) {
       let rowsCount = 0;
       let blocked = false;
       try {
@@ -245,6 +251,59 @@ test("P2-C Adversarial Security Assessment", async (t) => {
         blocked = true;
       }
       assert.ok(blocked || rowsCount === 0, `Anon role must not read rows from ${table}`);
+    }
+  });
+
+  await t.test("PostgreSQL RLS: No permissive public policies, student_projects RLS enabled, and cross-student isolation", async () => {
+    const publicPols = await prisma.$queryRawUnsafe<Array<{ tablename: string; policyname: string }>>(`
+      SELECT tablename, policyname FROM pg_policies
+      WHERE schemaname = 'public'
+        AND (policyname ILIKE 'Allow public%' OR ('public' = ANY(roles) AND (qual = 'true' OR with_check = 'true')))
+    `);
+    assert.equal(publicPols.length, 0, "No Allow public or permissive {public} policies may remain");
+
+    const projRls = await prisma.$queryRawUnsafe<Array<{ rls: boolean }>>(`
+      SELECT c.relrowsecurity AS rls
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = 'student_projects'
+    `);
+    assert.equal(projRls[0]?.rls, true, "student_projects must have RLS enabled");
+
+    const projectB = await prisma.studentProject.create({
+      data: { studentId: studentB.studentId!, title: "Private Project B" },
+    });
+
+    try {
+      const crossReads = await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe("SET LOCAL ROLE authenticated");
+        await tx.$executeRawUnsafe(`SELECT set_config('request.jwt.claim.sub', '${studentA.userId}', true)`);
+        const otherStudent = await tx.$queryRawUnsafe<Array<unknown>>(
+          `SELECT id FROM public.students WHERE id = '${studentB.studentId}'::uuid`
+        );
+        const otherProject = await tx.$queryRawUnsafe<Array<unknown>>(
+          `SELECT id FROM public.student_projects WHERE id = '${projectB.id}'::uuid`
+        );
+        return { otherStudent: otherStudent.length, otherProject: otherProject.length };
+      });
+      assert.equal(crossReads.otherStudent, 0, "Student A must not read Student B via RLS");
+      assert.equal(crossReads.otherProject, 0, "Student A must not read Student B project via RLS");
+
+      let settingsMutBlocked = false;
+      try {
+        await prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe("SET LOCAL ROLE authenticated");
+          await tx.$executeRawUnsafe(`SELECT set_config('request.jwt.claim.sub', '${studentA.userId}', true)`);
+          await tx.$executeRawUnsafe(
+            `INSERT INTO public.settings (id, setting_key, setting_value_json) VALUES (gen_random_uuid(), 'rls_test_key', '{}'::jsonb)`
+          );
+        });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        settingsMutBlocked = msg.includes("42501") || msg.toLowerCase().includes("row-level security") || msg.toLowerCase().includes("permission denied");
+      }
+      assert.equal(settingsMutBlocked, true, "Authenticated student must be blocked by RLS/grants from inserting into settings");
+    } finally {
+      await prisma.studentProject.deleteMany({ where: { id: projectB.id } });
     }
   });
 

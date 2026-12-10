@@ -49,8 +49,10 @@ test.describe("E2E Admin/Staff Workflows, Failure Recovery & Responsive A11y", (
 
     await page.goto("/admin/drives");
     await expect(page).toHaveURL(/\/admin\/drives/);
+    await expect(page.getByRole("heading", { name: /placement management/i })).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/admin\/drives/);
+    await expect(page.getByRole("heading", { name: /placement management/i })).toBeVisible();
   });
 
   test("Responsive viewports (360px, 768px, 1440px) and keyboard focus smoke check", async ({ page }) => {
