@@ -39,7 +39,7 @@ export default function TermsOfServicePage() {
           </h1>
           <p className="text-sm sm:text-base text-muted leading-relaxed">
             Effective / Last Updated: <strong>{TERMS_VERSION}</strong>. These Terms govern access to and use of the
-            Placely campus placement portal operated for <strong>[INSTITUTION NAME]</strong>.
+            Placely campus placement portal operated for <strong>Sri Eshwar College of Engineering (SECE)</strong>.
           </p>
         </header>
 
@@ -47,10 +47,11 @@ export default function TermsOfServicePage() {
           aria-label="Institutional Legal Review Notice"
           className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-foreground space-y-1.5"
         >
-          <p className="font-bold">Institutional &amp; Legal Review Notice</p>
+          <p className="font-bold">Institutional &amp; Legal Notice</p>
           <p className="text-muted leading-relaxed">
-            Bracketed institutional placeholders must be finalized and approved by{" "}
-            <code>[INSTITUTION NAME]</code> before treating these terms as legally binding institutional policy.
+            These Terms apply to campus placement workflows at{" "}
+            <strong>Sri Eshwar College of Engineering (SECE)</strong> using official institutional contact details
+            from <code>sece.ac.in</code>.
           </p>
         </section>
 
@@ -87,7 +88,7 @@ export default function TermsOfServicePage() {
             <p>
               Drive eligibility, application deadlines, shortlisting, and offer acceptance limits (including institutional
               placement policy limits and upgrade thresholds) are enforced by server-side placement rules configured by{" "}
-              <code>[INSTITUTION NAME]</code>. Submitting an application or accepting an offer constitutes an official
+              <strong>Sri Eshwar College of Engineering (SECE)</strong>. Submitting an application or accepting an offer constitutes an official
               campus placement action subject to institutional placement cell rules.
             </p>
           </section>
@@ -105,10 +106,11 @@ export default function TermsOfServicePage() {
             <h2 className="font-display text-xl font-bold text-foreground">6. Intellectual Property, Liability &amp; Disputes</h2>
             <p>
               Platform software, branding, and institutional placement materials remain the property of their respective
-              owners. To the extent permitted by applicable law, <code>[INSTITUTION NAME]</code> and platform
+              owners. To the extent permitted by applicable law, <strong>Sri Eshwar College of Engineering (SECE)</strong> and platform
               maintainers are not liable for indirect losses arising from third-party recruiter decisions or temporary
               service unavailability. Disputes or appeals regarding placement eligibility, offers, or account actions
-              should be raised with <code>[PLACEMENT_CELL_CONTACT_EMAIL]</code> at <code>[INSTITUTIONAL ADDRESS]</code>.
+              should be raised with <strong>placements@sece.ac.in</strong> (or <strong>grc@sece.ac.in</strong> for grievances) at
+              Kondampatti [Post], Vadasithur (via), Coimbatore – 641 202, Tamil Nadu, India.
             </p>
           </section>
         </div>

@@ -45,7 +45,7 @@ export default function PrivacyPolicyPage() {
           <p className="text-sm sm:text-base text-muted leading-relaxed">
             Effective / Last Updated: <strong>{PRIVACY_POLICY_VERSION}</strong>. This notice explains what personal
             and academic information Placely processes for campus placement management at{" "}
-            <strong>[INSTITUTION NAME]</strong>, who can access it, and how students can exercise their data rights.
+            <strong>Sri Eshwar College of Engineering (SECE)</strong>, who can access it, and how students can exercise their data rights.
           </p>
         </header>
 
@@ -53,11 +53,11 @@ export default function PrivacyPolicyPage() {
           aria-label="Institutional Review Notice"
           className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-foreground space-y-1.5"
         >
-          <p className="font-bold">Institutional &amp; Legal Review Notice</p>
+          <p className="font-bold">Institutional &amp; Legal Notice</p>
           <p className="text-muted leading-relaxed">
-            Bracketed fields (such as <code>[INSTITUTION NAME]</code> and grievance contact details) must be populated
-            and reviewed by the institution&apos;s authorized legal/administrative authority prior to campus-wide rollout.
-            Publishing this notice documents system behavior and does not by itself constitute legal certification.
+            Institutional contact details below reflect publicly listed information from{" "}
+            <code>sece.ac.in</code> for Sri Eshwar College of Engineering (SECE). Retention durations marked as
+            institutional decisions remain subject to formal administrative approval.
           </p>
         </section>
 
@@ -213,10 +213,11 @@ export default function PrivacyPolicyPage() {
               For privacy questions, data corrections, or grievances, contact:
             </p>
             <div className="rounded-xl border border-border-subtle bg-background/40 p-4 text-xs sm:text-sm space-y-1 text-muted">
-              <p><strong>Institution:</strong> [INSTITUTION NAME]</p>
-              <p><strong>Grievance Officer / Placement Coordinator:</strong> [GRIEVANCE OFFICER NAME / TITLE]</p>
-              <p><strong>Email:</strong> [PLACEMENT_CELL_PRIVACY_EMAIL]</p>
-              <p><strong>Address:</strong> [INSTITUTIONAL ADDRESS]</p>
+              <p><strong>Institution:</strong> Sri Eshwar College of Engineering (SECE)</p>
+              <p><strong>Placement Office:</strong> Training &amp; Placement Cell (Dr. J. Arun, Associate Director – Placements &amp; Corporate Relations)</p>
+              <p><strong>Placement Email:</strong> placements@sece.ac.in | <strong>Phone:</strong> +91-4259 200300 / +91 4259 200321</p>
+              <p><strong>Grievance Redressal Committee (GRC):</strong> grc@sece.ac.in</p>
+              <p><strong>Address:</strong> Kondampatti [Post], Vadasithur (via), Coimbatore – 641 202, Tamil Nadu, India</p>
             </div>
             <p className="text-xs text-muted">
               When material changes are made to this Privacy Policy, the policy version is incremented and users are
