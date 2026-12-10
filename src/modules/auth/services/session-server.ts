@@ -39,6 +39,99 @@ export interface ResolvedRequestAuth {
 const inflightRefreshes = new Map<string, Promise<RefreshedSessionTokens | null>>();
 const recentRefreshes = new Map<string, { result: RefreshedSessionTokens; expiresAt: number }>();
 
+const JWKS_CACHE_TTL_MS = 60 * 60_000;
+const JWKS_REFRESH_COOLDOWN_MS = 60_000;
+let jwksKeysCache: { keys: Map<string, crypto.KeyObject>; fetchedAt: number } | null = null;
+
+async function getSupabaseJwksKey(kid: string, supabaseUrl: string): Promise<crypto.KeyObject | null> {
+  const now = Date.now();
+  const cached = jwksKeysCache?.keys.get(kid);
+  if (cached && now - jwksKeysCache!.fetchedAt < JWKS_CACHE_TTL_MS) {
+    return cached;
+  }
+  if (jwksKeysCache && !cached && now - jwksKeysCache.fetchedAt < JWKS_REFRESH_COOLDOWN_MS) {
+    return null;
+  }
+
+  try {
+    const base = supabaseUrl.replace(/\/$/, "");
+    const res = await fetch(`${base}/auth/v1/.well-known/jwks.json`, {
+      signal: AbortSignal.timeout(4_000),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { keys?: Array<Record<string, unknown>> };
+    const nextKeys = new Map<string, crypto.KeyObject>();
+    for (const jwk of body.keys || []) {
+      if (typeof jwk.kid === "string" && jwk.kty === "EC") {
+        try {
+          nextKeys.set(jwk.kid, crypto.createPublicKey({ key: jwk as crypto.JsonWebKey, format: "jwk" }));
+        } catch {
+          // Ignore malformed JWK entries
+        }
+      }
+    }
+    jwksKeysCache = { keys: nextKeys, fetchedAt: now };
+    return nextKeys.get(kid) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies Supabase ES256 JWTs locally using cached JWKS public keys to avoid
+ * an external HTTPS round-trip to Supabase Auth on every request.
+ * Returns:
+ * - `{ id, email }` if cryptographically valid and unexpired
+ * - `null` if invalid/expired
+ * - `undefined` if algorithm/JWKS requires falling back to `serverDb.auth.getUser`
+ */
+async function verifyAccessTokenFast(token: string): Promise<{ id: string; email?: string } | null | undefined> {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+
+  let header: { alg?: string; kid?: string };
+  let payload: { sub?: string; email?: string; exp?: number; iss?: string; aud?: string; role?: string };
+  try {
+    header = JSON.parse(Buffer.from(headerB64, "base64url").toString("utf8"));
+    payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+
+  if (header.alg !== "ES256" || !header.kid) {
+    return undefined;
+  }
+
+  const config = getSupabasePublicConfig();
+  if (!config) return undefined;
+
+  const expectedIss = `${config.url.replace(/\/$/, "")}/auth/v1`;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    typeof payload.sub !== "string" ||
+    typeof payload.exp !== "number" ||
+    payload.exp <= nowSec + 5 ||
+    payload.iss !== expectedIss
+  ) {
+    return null;
+  }
+
+  const publicKey = await getSupabaseJwksKey(header.kid, config.url);
+  if (!publicKey) return undefined;
+
+  const sigBytes = Buffer.from(sigB64, "base64url");
+  const valid = crypto.verify(
+    "sha256",
+    Buffer.from(`${headerB64}.${payloadB64}`, "utf8"),
+    { key: publicKey, dsaEncoding: "ieee-p1363" },
+    sigBytes
+  );
+  if (!valid) return null;
+
+  return { id: payload.sub, email: typeof payload.email === "string" ? payload.email : undefined };
+}
+
 function hashTokenKey(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
@@ -112,7 +205,7 @@ export function applyAuthCookiesToResponse(
   return res;
 }
 
-async function resolveDbUserIdentity(user: SupabaseAuthUser): Promise<AuthenticatedUser> {
+async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email">): Promise<AuthenticatedUser> {
   let dbUser =
     (await findUserById(user.id)) ??
     (user.email ? await findUserByEmail(user.email) : null);
@@ -127,6 +220,15 @@ async function resolveDbUserIdentity(user: SupabaseAuthUser): Promise<Authentica
       dbUser = provisioned.user;
       provisionedStudentId = provisioned.studentId;
     }
+  }
+
+  if (dbUser?.status && dbUser.status !== "active") {
+    return {
+      id: dbUser.id,
+      email: user.email || dbUser.email,
+      role: "guest",
+      studentId: undefined,
+    };
   }
 
   const resolvedRole = mapDbRoleToUserRole(dbUser?.role);
@@ -228,14 +330,20 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
     if (!bearerToken) return { authUser: null };
 
     try {
-      const {
-        data: { user },
-        error,
-      } = await serverDb.auth.getUser(bearerToken);
-      if (error || !user) {
-        return { authUser: null };
+      const fastUser = await verifyAccessTokenFast(bearerToken);
+      if (fastUser) {
+        return { authUser: await resolveDbUserIdentity(fastUser) };
       }
-      return { authUser: await resolveDbUserIdentity(user) };
+      if (fastUser === undefined) {
+        const {
+          data: { user },
+          error,
+        } = await serverDb.auth.getUser(bearerToken);
+        if (!error && user) {
+          return { authUser: await resolveDbUserIdentity(user) };
+        }
+      }
+      return { authUser: null };
     } catch {
       return { authUser: null };
     }
@@ -250,12 +358,18 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
 
   if (accessToken) {
     try {
-      const {
-        data: { user },
-        error,
-      } = await serverDb.auth.getUser(accessToken);
-      if (!error && user) {
-        return { authUser: await resolveDbUserIdentity(user) };
+      const fastUser = await verifyAccessTokenFast(accessToken);
+      if (fastUser) {
+        return { authUser: await resolveDbUserIdentity(fastUser) };
+      }
+      if (fastUser === undefined) {
+        const {
+          data: { user },
+          error,
+        } = await serverDb.auth.getUser(accessToken);
+        if (!error && user) {
+          return { authUser: await resolveDbUserIdentity(user) };
+        }
       }
     } catch {
       // Fall through to refresh token attempt

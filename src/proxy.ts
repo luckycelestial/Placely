@@ -9,38 +9,46 @@ import { applyAuthCookiesToResponse, resolveRequestAuth } from '@/modules/auth/s
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const isApiRoute = request.nextUrl.pathname.startsWith('/api/');
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
+  if (!isApiRoute) {
+    const hasPlacelyCookie = request.cookies.has('placely-access-token') || request.cookies.has('placely-refresh-token');
+    const hasSupabaseSsrCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
 
-  if (supabaseUrl && supabaseKey) {
-    const supabase = createServerClient(supabaseUrl, supabaseKey, {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => {
-            request.cookies.set(name, value);
-          });
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) => {
-            response.cookies.set(name, value, options);
-          });
-        },
-      },
-    });
-    await supabase.auth.getUser().catch(() => null);
-  }
+    if (!hasPlacelyCookie && hasSupabaseSsrCookie) {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey =
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY;
 
-  if (!request.nextUrl.pathname.startsWith('/api/')) {
-    try {
-      const authResult = await resolveRequestAuth(request);
-      applyAuthCookiesToResponse(response, authResult);
-    } catch {
-      // Do not fail page navigation if auth refresh encounters a transient error
+      if (supabaseUrl && supabaseKey) {
+        const supabase = createServerClient(supabaseUrl, supabaseKey, {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value }) => {
+                request.cookies.set(name, value);
+              });
+              response = NextResponse.next({ request });
+              cookiesToSet.forEach(({ name, value, options }) => {
+                response.cookies.set(name, value, options);
+              });
+            },
+          },
+        });
+        await supabase.auth.getUser().catch(() => null);
+      }
+    }
+
+    if (hasPlacelyCookie) {
+      try {
+        const authResult = await resolveRequestAuth(request);
+        applyAuthCookiesToResponse(response, authResult);
+      } catch {
+        // Do not fail page navigation if auth refresh encounters a transient error
+      }
     }
   }
 

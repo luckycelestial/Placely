@@ -9,12 +9,13 @@ export interface DbUserRecord {
   email: string;
   role: string;
   name?: string;
+  status?: string;
 }
 
 export async function findUserById(userId: string): Promise<DbUserRecord | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, role: true, name: true },
+    select: { id: true, email: true, role: true, name: true, status: true },
   });
   return user ?? null;
 }
@@ -22,7 +23,7 @@ export async function findUserById(userId: string): Promise<DbUserRecord | null>
 export async function findUserByEmail(email: string): Promise<DbUserRecord | null> {
   const user = await prisma.user.findUnique({
     where: { email: email.trim().toLowerCase() },
-    select: { id: true, email: true, role: true, name: true },
+    select: { id: true, email: true, role: true, name: true, status: true },
   });
   return user ?? null;
 }
