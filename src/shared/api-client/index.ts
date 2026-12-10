@@ -81,9 +81,13 @@ export interface UploadedFileResponse {
   storageProvider: string;
 }
 
+const SERVERLESS_PROXY_SAFE_MAX_BYTES = 4 * 1024 * 1024;
+
 /**
- * Uploads a file securely to Google Drive through the Next.js backend (/api/upload).
- * Authenticates via HttpOnly session cookie and enforces ownership & MIME validation.
+ * Uploads a file securely to Google Drive.
+ * Prefers two-step direct-to-Drive resumable upload (/api/upload/init -> Drive PUT -> /api/upload/complete)
+ * to avoid Vercel's 4.5 MB serverless body limit while preserving auth, ownership, and magic-byte validation.
+ * Falls back to /api/upload for files <= 4 MB if direct PUT fails.
  */
 export async function uploadFile(
   file: File,
@@ -91,6 +95,53 @@ export async function uploadFile(
   documentType?: string,
   replaceFileId?: string
 ): Promise<UploadedFileResponse> {
+  try {
+    const initRes = await authenticatedFetch("/api/upload/init", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fileName: file.name,
+        mimeType: file.type || "application/octet-stream",
+        fileSize: file.size,
+        category,
+        documentType: documentType?.trim() || "",
+        replaceFileId: replaceFileId?.trim() || "",
+      }),
+    });
+
+    if (initRes.ok) {
+      const { uploadUrl, ticket } = (await initRes.json()) as { uploadUrl: string; ticket: string };
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+
+      if (putRes.ok) {
+        const driveData = (await putRes.json().catch(() => ({}))) as { id?: string };
+        if (driveData?.id) {
+          const completeRes = await authenticatedFetch("/api/upload/complete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fileId: driveData.id, ticket }),
+          });
+          if (!completeRes.ok) {
+            const errJson = await completeRes.json().catch(() => ({}));
+            throw new Error(errJson.error || `Upload finalization failed with HTTP ${completeRes.status}`);
+          }
+          return completeRes.json();
+        }
+      }
+    } else if (initRes.status === 401 || initRes.status === 403 || initRes.status === 413 || initRes.status === 415) {
+      const errJson = await initRes.json().catch(() => ({}));
+      throw new Error(errJson.error || `Upload failed with HTTP ${initRes.status}`);
+    }
+  } catch (err) {
+    if (file.size > SERVERLESS_PROXY_SAFE_MAX_BYTES) {
+      throw err instanceof Error ? err : new Error("Direct upload failed for file exceeding 4MB.");
+    }
+  }
+
   const formData = new FormData();
   formData.append("file", file);
   formData.append("category", category);

@@ -30,8 +30,14 @@ function enforceBucketCapacity(now: number) {
 }
 
 export function getClientIp(req: Request): string {
+  // On Vercel, x-vercel-forwarded-for is set by Vercel's edge network and cannot be spoofed by clients.
+  const vercelIp = req.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) {
+    const parts = vercelIp.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[0];
+  }
   const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp) return cfIp.trim();
+  if (cfIp && process.env.VERCEL !== "1") return cfIp.trim();
   const xff = req.headers.get("x-forwarded-for");
   if (xff) {
     // Use rightmost entry appended by the trusted reverse proxy (Caddy/Cloudflare)

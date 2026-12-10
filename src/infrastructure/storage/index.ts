@@ -22,6 +22,7 @@ export {
 
 export {
   getDriveClient,
+  getDriveAccessToken,
   withDriveRetry,
   buildDriveListParams,
   resetDriveClientCache,
@@ -47,4 +48,12 @@ export {
   deleteStudentFile,
   replaceStudentFile,
   getFileMetadata,
+  createResumableUploadSession,
+  readDriveFileHeaderBytes,
 } from './google-drive.storage';
+
+export {
+  signUploadTicket,
+  verifyUploadTicket,
+  type UploadTicketPayload,
+} from './upload-ticket';

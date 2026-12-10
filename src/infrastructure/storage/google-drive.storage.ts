@@ -1,6 +1,6 @@
 import "server-only";
 import { Readable } from "node:stream";
-import { getDriveClient, withDriveRetry } from "./google-drive.client";
+import { getDriveAccessToken, getDriveClient, withDriveRetry } from "./google-drive.client";
 import { resolveStudentCategoryFolder, sanitizeFolderName } from "./folder-manager";
 import { getGoogleDriveConfig, type GoogleDriveConfig, type GoogleDriveDeleteMode } from "./storage.config";
 import type {
@@ -193,4 +193,134 @@ export async function replaceStudentFile(params: {
   }
 
   return uploaded;
+}
+
+/**
+ * Initiates a Google Drive resumable upload session server-side and returns the
+ * single-use upload URI. Never exposes OAuth tokens or service credentials.
+ */
+export async function createResumableUploadSession(params: {
+  studentId: string;
+  category: StorageCategory;
+  documentType?: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSize: number;
+  origin?: string;
+  driveOverride?: DriveClientLike;
+  configOverride?: GoogleDriveConfig;
+  accessTokenOverride?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  uploadUrl: string;
+  studentFolderId: string;
+  parentFolderId: string;
+  folderCategory: UploadStudentFileResult["folderCategory"];
+  safeFilename: string;
+}> {
+  const drive = getDriveClient(params.driveOverride);
+  const { studentFolderId, categoryFolderId, folderCategory } = await resolveStudentCategoryFolder({
+    studentId: params.studentId,
+    category: params.category,
+    documentType: params.documentType,
+    driveOverride: drive,
+    configOverride: params.configOverride,
+  });
+
+  const safeFilename = sanitizeFolderName(params.originalFilename, "document");
+  const accessToken = params.accessTokenOverride ?? (await getDriveAccessToken(params.configOverride));
+  const doFetch = params.fetchImpl ?? fetch;
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json; charset=UTF-8",
+    "X-Upload-Content-Type": params.mimeType,
+    "X-Upload-Content-Length": String(params.fileSize),
+  };
+  if (params.origin) {
+    headers.Origin = params.origin;
+  }
+
+  const res = await doFetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        name: safeFilename,
+        parents: [categoryFolderId],
+      }),
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error(`Failed to initiate Google Drive resumable upload (HTTP ${res.status}).`);
+  }
+
+  const uploadUrl = res.headers.get("location") || "";
+  if (!uploadUrl.startsWith("https://www.googleapis.com/upload/drive/v3/files")) {
+    throw new Error("Google Drive returned an invalid resumable upload URL.");
+  }
+
+  return {
+    uploadUrl,
+    studentFolderId,
+    parentFolderId: categoryFolderId,
+    folderCategory,
+    safeFilename,
+  };
+}
+
+/**
+ * Reads up to `maxBytes` from the beginning of a Drive file for server-side magic-byte validation.
+ */
+export async function readDriveFileHeaderBytes(
+  driveFileId: string,
+  maxBytes = 64,
+  driveOverride?: DriveClientLike
+): Promise<Buffer> {
+  const drive = getDriveClient(driveOverride);
+  const streamRes = await withDriveRetry(() =>
+    drive.files.get(
+      {
+        fileId: driveFileId,
+        alt: "media",
+        supportsAllDrives: true,
+      },
+      {
+        responseType: "stream",
+        headers: { Range: `bytes=0-${Math.max(0, maxBytes - 1)}` },
+      }
+    )
+  );
+
+  const stream = streamRes.data as Readable;
+  const chunks: Buffer[] = [];
+  let total = 0;
+
+  return await new Promise<Buffer>((resolve, reject) => {
+    stream.on("data", (chunk: Buffer | Uint8Array | string) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      chunks.push(buf);
+      total += buf.length;
+      if (total >= maxBytes) {
+        stream.destroy();
+        resolve(Buffer.concat(chunks).subarray(0, maxBytes));
+      }
+    });
+    stream.on("end", () => {
+      resolve(Buffer.concat(chunks).subarray(0, maxBytes));
+    });
+    stream.on("close", () => {
+      resolve(Buffer.concat(chunks).subarray(0, maxBytes));
+    });
+    stream.on("error", (err) => {
+      if (total > 0) {
+        resolve(Buffer.concat(chunks).subarray(0, maxBytes));
+      } else {
+        reject(err);
+      }
+    });
+  });
 }

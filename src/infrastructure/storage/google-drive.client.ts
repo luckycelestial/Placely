@@ -52,6 +52,38 @@ export function getDriveClient(overrideClient?: DriveClientLike): DriveClientLik
 }
 
 /**
+ * Obtains a short-lived Google OAuth2 access token server-side for initiating
+ * resumable upload sessions without ever exposing refresh tokens or service credentials.
+ */
+export async function getDriveAccessToken(configOverride?: GoogleDriveConfig): Promise<string> {
+  const config = configOverride ?? getGoogleDriveConfig();
+  const scopes = ["https://www.googleapis.com/auth/drive"];
+
+  if (config.authMode === "service_account") {
+    const auth = new google.auth.JWT({
+      email: config.serviceAccountEmail,
+      key: config.serviceAccountPrivateKey,
+      scopes,
+    });
+    const token = await auth.getAccessToken();
+    const accessToken = typeof token === "string" ? token : token?.token;
+    if (!accessToken) {
+      throw new Error("Failed to obtain Google Drive service-account access token.");
+    }
+    return accessToken;
+  }
+
+  const oauth2 = new google.auth.OAuth2(config.oauthClientId, config.oauthClientSecret);
+  oauth2.setCredentials({ refresh_token: config.oauthRefreshToken });
+  const token = await oauth2.getAccessToken();
+  const accessToken = typeof token === "string" ? token : token?.token;
+  if (!accessToken) {
+    throw new Error("Failed to obtain Google Drive OAuth2 access token.");
+  }
+  return accessToken;
+}
+
+/**
  * Builds Drive API `files.list` parameters with Shared Drive support when configured.
  */
 export function buildDriveListParams(

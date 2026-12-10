@@ -12,9 +12,7 @@ export const prisma =
     log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
   });
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+globalForPrisma.prisma = prisma;
 
 if (!globalForPrisma.prismaShutdownRegistered && typeof process !== 'undefined' && typeof process.once === 'function') {
   globalForPrisma.prismaShutdownRegistered = true;

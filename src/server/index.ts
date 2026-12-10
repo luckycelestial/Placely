@@ -17,18 +17,11 @@ import {
   getAdminTasks,
   getInfrastructureMetrics,
 } from "@/modules/administration/server";
-import { enqueueJob, registerJobHandler } from "@/infrastructure/queue";
+import { enqueueJob } from "@/infrastructure/queue";
+import { ensureJobHandlersRegistered } from "@/server/register-job-handlers";
 
-// Register domain job handlers into the infrastructure queue
-registerJobHandler("IMPORT_STUDENT_BATCH", async ({ records = [] }) => {
-  if (records.length > 0) {
-    const CHUNK_SIZE = 50;
-    for (let i = 0; i < records.length; i += CHUNK_SIZE) {
-      const chunk = records.slice(i, i + CHUNK_SIZE);
-      await students.bulkCreateStudents(chunk);
-    }
-  }
-});
+// Ensure domain job handlers are registered into the infrastructure queue
+ensureJobHandlersRegistered();
 
 export const serverServices: Record<string, any> = {
   ...students,
