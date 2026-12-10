@@ -157,8 +157,10 @@ DECLARE
   ];
 BEGIN
   FOREACH t IN ARRAY tables LOOP
-    EXECUTE format('DROP POLICY IF EXISTS service_role_all ON public.%I;', t);
-    EXECUTE format('CREATE POLICY service_role_all ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true);', t);
+    IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+      EXECUTE format('DROP POLICY IF EXISTS service_role_all ON public.%I;', t);
+      EXECUTE format('CREATE POLICY service_role_all ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true);', t);
+    END IF;
   END LOOP;
 END $$;
 
@@ -339,7 +341,9 @@ DECLARE
   ];
 BEGIN
   FOREACH adm_table IN ARRAY adm_tables LOOP
-    EXECUTE format('DROP POLICY IF EXISTS admin_only_all ON public.%I;', adm_table);
-    EXECUTE format('CREATE POLICY admin_only_all ON public.%I FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());', adm_table);
+    IF to_regclass(format('public.%I', adm_table)) IS NOT NULL THEN
+      EXECUTE format('DROP POLICY IF EXISTS admin_only_all ON public.%I;', adm_table);
+      EXECUTE format('CREATE POLICY admin_only_all ON public.%I FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());', adm_table);
+    END IF;
   END LOOP;
 END $$;
