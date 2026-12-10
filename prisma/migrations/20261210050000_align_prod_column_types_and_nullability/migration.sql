@@ -24,6 +24,9 @@ BEGIN
       AND data_type = 'ARRAY'
   ) THEN
     ALTER TABLE public.student_profiles
+      ALTER COLUMN specializations DROP DEFAULT;
+
+    ALTER TABLE public.student_profiles
       ALTER COLUMN specializations TYPE jsonb
       USING CASE WHEN specializations IS NULL THEN NULL ELSE to_jsonb(specializations) END;
   END IF;
