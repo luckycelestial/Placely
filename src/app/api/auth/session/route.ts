@@ -49,6 +49,15 @@ export async function GET(req: Request) {
   }
 }
 
+function resolveExpectedOrigin(req: Request): string {
+  const reqUrl = new URL(req.url);
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.headers.get("host")?.split(",")[0]?.trim() || reqUrl.host;
+  const proto = forwardedProto || reqUrl.protocol.replace(/:$/, "");
+  return `${proto}://${host}`;
+}
+
 /**
  * Exchanges a verified Supabase access token (and optional refresh token) for HttpOnly
  * session cookies so browser requests authenticate and refresh without storing JWTs in localStorage.
@@ -62,7 +71,7 @@ export async function POST(req: Request) {
 
     const origin = req.headers.get("origin");
     if (origin) {
-      const expectedOrigin = new URL(req.url).origin;
+      const expectedOrigin = resolveExpectedOrigin(req);
       if (origin !== expectedOrigin) {
         return NextResponse.json(
           { authenticated: false, role: "guest", error: "Cross-origin session mutation rejected" },
