@@ -620,7 +620,7 @@ export async function getLeaderboardData(options?: {
   return {
     students: dataset.students.map((s) => ({
       id: mapStudentId(s.id),
-      name: s.id === options.viewerStudentId ? s.name : 'Verified Peer',
+      name: s.name,
       department: s.department,
       year: s.year,
     })),

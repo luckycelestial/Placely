@@ -9,7 +9,6 @@ import {
   subscribeToAuthStateChanges,
   syncAuthSessionCookies,
 } from "@/modules/auth";
-import { authenticatedFetch } from "@/shared/api-client";
 
 export default function AdminLayout({
   children,
@@ -24,17 +23,21 @@ export default function AdminLayout({
 
     async function checkAdmin() {
       try {
-        const { data: { session } } = await getAuthSession();
-        if (session?.access_token && session?.refresh_token) {
-          void syncAuthSessionCookies(session).catch(() => {});
+        let res = await fetch("/api/auth/session", { credentials: "same-origin" });
+
+        if (!res.ok) {
+          const { data: { session } } = await getAuthSession();
+          if (session?.access_token && session?.refresh_token) {
+            void syncAuthSessionCookies(session).catch(() => {});
+          }
+          if (session?.access_token) {
+            res = await fetch("/api/auth/session", {
+              credentials: "same-origin",
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            });
+          }
         }
 
-        const res = await authenticatedFetch(
-          "/api/auth/session",
-          session?.access_token
-            ? { headers: { Authorization: `Bearer ${session.access_token}` } }
-            : undefined
-        );
         if (!res.ok) {
           if (active) router.push("/");
           return;

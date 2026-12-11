@@ -16,6 +16,8 @@ export {
   syncAuthSessionCookies,
   subscribeToAuthStateChanges,
   signInWithGoogleOAuth,
+  getLinkedGitHubUsername,
+  linkGitHubIdentity,
   signOutSession,
 } from "./utils/client-auth";
 

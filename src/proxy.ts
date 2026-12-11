@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { applyAuthCookiesToResponse, resolveRequestAuth } from '@/modules/auth/server';
+import { applyAuthCookiesToResponse, refreshSessionCookiesIfNeeded } from '@/modules/auth/server';
 
 /**
  * Next.js 16 Proxy Convention
@@ -44,8 +44,8 @@ export async function proxy(request: NextRequest) {
 
     if (hasPlacelyCookie) {
       try {
-        const authResult = await resolveRequestAuth(request);
-        applyAuthCookiesToResponse(response, authResult);
+        const authResult = await refreshSessionCookiesIfNeeded(request);
+        applyAuthCookiesToResponse(response, { authUser: null, ...authResult });
       } catch {
         // Do not fail page navigation if auth refresh encounters a transient error
       }

@@ -39,4 +39,5 @@ export {
   ProjectFormModal,
   DeleteProjectConfirmModal,
   ConfirmOfferAcceptanceModal,
+  type GithubRepoOption,
 } from './components/progress/ProgressModals';

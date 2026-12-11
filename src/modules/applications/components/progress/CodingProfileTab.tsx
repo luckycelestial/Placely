@@ -3,7 +3,6 @@
 import React from "react";
 import { LuGithub, LuInfo, LuRefreshCw } from "react-icons/lu";
 import { cn } from "@/shared/utils";
-import { CompletedProblemsView } from "@/modules/students";
 
 interface CodingProfileTabProps {
   profile: any;
@@ -11,7 +10,7 @@ interface CodingProfileTabProps {
   lastFetched: string | null;
   isSyncing: boolean;
   onSyncLeetcode: () => void;
-  currentStudentId: string;
+  currentStudentId?: string;
 }
 
 export function CodingProfileTab({
@@ -20,7 +19,6 @@ export function CodingProfileTab({
   lastFetched,
   isSyncing,
   onSyncLeetcode,
-  currentStudentId,
 }: CodingProfileTabProps) {
   return (
     <div className="space-y-8 max-w-4xl">
@@ -92,9 +90,6 @@ export function CodingProfileTab({
           </div>
         ))}
       </div>
-
-      {/* Completed Problem Numbers across all students */}
-      <CompletedProblemsView currentStudentId={currentStudentId} />
     </div>
   );
 }

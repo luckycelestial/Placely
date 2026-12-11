@@ -10,22 +10,56 @@ export interface DbUserRecord {
   role: string;
   name?: string;
   status?: string;
+  studentId?: string;
+}
+
+const USER_IDENTITY_SELECT = {
+  id: true,
+  email: true,
+  role: true,
+  name: true,
+  status: true,
+  students: {
+    select: { id: true },
+    take: 1,
+  },
+} as const;
+
+function mapDbUserWithStudent(
+  user: {
+    id: string;
+    email: string;
+    role: string;
+    name: string;
+    status: string;
+    students: { id: string }[];
+  } | null
+): DbUserRecord | null {
+  if (!user) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    name: user.name,
+    status: user.status,
+    studentId: user.students[0]?.id,
+  };
 }
 
 export async function findUserById(userId: string): Promise<DbUserRecord | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, role: true, name: true, status: true },
+    select: USER_IDENTITY_SELECT,
   });
-  return user ?? null;
+  return mapDbUserWithStudent(user);
 }
 
 export async function findUserByEmail(email: string): Promise<DbUserRecord | null> {
   const user = await prisma.user.findUnique({
     where: { email: email.trim().toLowerCase() },
-    select: { id: true, email: true, role: true, name: true, status: true },
+    select: USER_IDENTITY_SELECT,
   });
-  return user ?? null;
+  return mapDbUserWithStudent(user);
 }
 
 export async function findStudentIdByUserId(userId: string): Promise<string | undefined> {

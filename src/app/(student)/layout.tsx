@@ -12,7 +12,7 @@ import {
   subscribeToAuthStateChanges,
   syncAuthSessionCookies,
 } from "@/modules/auth";
-import { authenticatedFetch, db } from "@/shared/api-client";
+import { db } from "@/shared/api-client";
 import { LuConstruction } from "react-icons/lu";
 
 const STUDENT_PORTAL_DISABLED = false;
@@ -32,17 +32,21 @@ export default function StudentLayout({
 
     async function verifyStudentSession() {
       try {
-        const { data: { session } } = await getAuthSession();
-        if (session?.access_token && session?.refresh_token) {
-          void syncAuthSessionCookies(session).catch(() => {});
+        let res = await fetch("/api/auth/session", { credentials: "same-origin" });
+
+        if (!res.ok) {
+          const { data: { session } } = await getAuthSession();
+          if (session?.access_token && session?.refresh_token) {
+            void syncAuthSessionCookies(session).catch(() => {});
+          }
+          if (session?.access_token) {
+            res = await fetch("/api/auth/session", {
+              credentials: "same-origin",
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            });
+          }
         }
 
-        const res = await authenticatedFetch(
-          "/api/auth/session",
-          session?.access_token
-            ? { headers: { Authorization: `Bearer ${session.access_token}` } }
-            : undefined
-        );
         if (!res.ok) {
           setLoggedStudentId("");
           if (active) router.push("/");

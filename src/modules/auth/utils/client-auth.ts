@@ -54,6 +54,23 @@ export async function signInWithGoogleOAuth(redirectTo: string) {
   });
 }
 
+export async function getLinkedGitHubUsername(): Promise<string | null> {
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data?.user?.identities) return null;
+  const gh = data.user.identities.find((id) => id.provider === "github");
+  if (!gh?.identity_data) return null;
+  const d = gh.identity_data as Record<string, unknown>;
+  const raw = d.user_name || d.preferred_username || d.login;
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+export async function linkGitHubIdentity(redirectTo: string) {
+  return supabase.auth.linkIdentity({
+    provider: "github",
+    options: { redirectTo },
+  });
+}
+
 export async function signOutSession() {
   if (typeof window !== "undefined") {
     localStorage.removeItem("placely-auth-token");

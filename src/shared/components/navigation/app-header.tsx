@@ -19,6 +19,36 @@ import { createPortal } from "react-dom";
 import type { PortalRole } from "./app-sidebar";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_STORED_READ_IDS = 500;
+
+function getReadNoticesStorageKey(isAdmin: boolean, studentId?: string): string {
+  if (isAdmin) return "placely_read_notices:admin";
+  const activeId =
+    studentId || (typeof window !== "undefined" ? localStorage.getItem("active_student_id") || "" : "");
+  return `placely_read_notices:student:${activeId || "default"}`;
+}
+
+function loadReadNoticeIds(storageKey: string): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((id): id is string => typeof id === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveReadNoticeIds(storageKey: string, ids: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const bounded = Array.from(ids).slice(-MAX_STORED_READ_IDS);
+    localStorage.setItem(storageKey, JSON.stringify(bounded));
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
 
 interface HeaderNotification {
   id: string;
@@ -113,9 +143,11 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
   }, [isAdmin, studentId]);
 
   useEffect(() => {
+    const storageKey = getReadNoticesStorageKey(isAdmin, studentId);
     async function loadNotifications() {
       try {
         const notices = await db.getNotices();
+        const readIds = loadReadNoticeIds(storageKey);
         const mappedNotices = (notices || []).map(
           (n: {
             id: string;
@@ -140,7 +172,7 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
                 ? "medium"
                 : "low") as "high" | "medium" | "low",
               timestamp: ts ? formatRelativeTime(ts) : "Recently",
-              isRead: false,
+              isRead: readIds.has(n.id),
               category: "general" as const,
             };
           }
@@ -154,14 +186,24 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
       }
     }
     loadNotifications();
-  }, []);
+  }, [isAdmin, studentId]);
 
   const markAsRead = (id: string) => {
+    const storageKey = getReadNoticesStorageKey(isAdmin, studentId);
+    const readIds = loadReadNoticeIds(storageKey);
+    readIds.add(id);
+    saveReadNoticeIds(storageKey, readIds);
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
   };
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    const storageKey = getReadNoticesStorageKey(isAdmin, studentId);
+    const readIds = loadReadNoticeIds(storageKey);
+    setNotifications((prev) => {
+      for (const n of prev) readIds.add(n.id);
+      saveReadNoticeIds(storageKey, readIds);
+      return prev.map((n) => ({ ...n, isRead: true }));
+    });
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;

@@ -29,7 +29,8 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const limit = Math.min(parseInt(searchParams.get('limit') || '30', 10), 100);
+    const parsedLimit = Number.parseInt(searchParams.get('limit') || '30', 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 100)) : 30;
     const data = await listStudentDirectory(limit);
 
     return applyAuthCookiesToResponse(NextResponse.json({ success: true, data }), authResult);

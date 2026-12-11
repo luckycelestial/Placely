@@ -5,6 +5,7 @@ import {
   LuX, LuSave, LuBell, LuAlignLeft, LuClock, LuSend
 } from "react-icons/lu";
 import { cn } from "@/shared/utils";
+import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
 import { toast } from "sonner";
 import { SearchableSelect } from '@/shared/components/ui/SearchableSelect';
 import { getSettingByKey, DEFAULT_CUSTOM_GROUPS, type CustomGroup, CohortSelector } from "@/modules/administration";
@@ -56,7 +57,7 @@ export default function NoticeDialog({ isOpen, onClose, onSave, notice }: Notice
         const deptsGroup = groups?.find(g => g.id === 'departments');
         const batchesGroup = groups?.find(g => g.id === 'batches');
 
-        const depts = deptsGroup?.options || ["CSE", "ECE", "EEE", "MECH", "CIVIL", "IT"];
+        const depts = deptsGroup?.options || [...DEFAULT_DEPARTMENTS];
         const batches = batchesGroup?.options || [];
 
         const others: string[] = [];

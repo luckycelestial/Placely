@@ -9,11 +9,17 @@ import {
 } from "react-icons/lu";
 import { cn } from "@/shared/utils";
 import { db } from "@/shared/api-client";
-import { getActiveStudentId, isValidUuid } from "@/modules/auth";
+import {
+  getActiveStudentId,
+  getLinkedGitHubUsername,
+  isValidUuid,
+  linkGitHubIdentity,
+} from "@/modules/auth";
 import { toast } from "sonner";
 import {
   type ApplicationProgress,
   type DateModalData,
+  type GithubRepoOption,
   type TimelineEvent,
   PlacementStreamsTab,
   CodingProfileTab,
@@ -71,6 +77,64 @@ export default function ProgressPage() {
   const [projLive, setProjLive] = useState("");
   const [isSavingProject, setIsSavingProject] = useState(false);
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
+  const [githubUsername, setGithubUsername] = useState<string | null>(null);
+  const [githubRepos, setGithubRepos] = useState<GithubRepoOption[]>([]);
+  const [loadingGithubRepos, setLoadingGithubRepos] = useState(false);
+
+  const loadGithubReposFromBrowser = useCallback(async (username: string) => {
+    setLoadingGithubRepos(true);
+    try {
+      const res = await fetch(
+        `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=100`,
+        { headers: { Accept: "application/vnd.github+json" } }
+      );
+      if (!res.ok) {
+        throw new Error(`GitHub returned HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as GithubRepoOption[];
+      setGithubRepos(Array.isArray(data) ? data.filter((r) => !r.fork) : []);
+    } catch (err: any) {
+      toast.error(`Failed to load GitHub repositories: ${err?.message || err}`);
+      setGithubRepos([]);
+    } finally {
+      setLoadingGithubRepos(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "projects") {
+      setMainTab("projects");
+    }
+    void getLinkedGitHubUsername().then((username) => {
+      setGithubUsername(username);
+    });
+  }, []);
+
+  const existingGithubUrls = useMemo(() => {
+    const urls = new Set<string>();
+    for (const p of projects) {
+      if (typeof p.github_url === "string" && p.github_url.trim()) {
+        urls.add(p.github_url.trim().toLowerCase().replace(/\/+$/, ""));
+      }
+    }
+    return urls;
+  }, [projects]);
+
+  const handleConnectGithub = async () => {
+    const { error } = await linkGitHubIdentity(`${window.location.origin}/progress?tab=projects`);
+    if (error) {
+      toast.error(error.message || "Failed to connect GitHub account.");
+    }
+  };
+
+  const handleSelectGithubRepo = (repo: GithubRepoOption) => {
+    setProjTitle(repo.name);
+    setProjDesc(repo.description || "");
+    const techList = [repo.language, ...(repo.topics || [])].filter(Boolean);
+    setProjTech(Array.from(new Set(techList)).join(", "));
+    setProjGithub(repo.html_url);
+    setProjLive(repo.homepage || "");
+  };
 
   const [offerToConfirm, setOfferToConfirm] = useState<any | null>(null);
 
@@ -514,11 +578,14 @@ export default function ProgressPage() {
       setProjLive("");
     }
     setIsProjectModalOpen(true);
+    if (githubUsername && githubRepos.length === 0) {
+      void loadGithubReposFromBrowser(githubUsername);
+    }
   };
 
   const handleSaveProject = async () => {
-    if (!projTitle.trim()) {
-      toast.error("Project title is required.");
+    if (!projGithub.trim() || !projTitle.trim()) {
+      toast.error("Please select a repository from your linked GitHub account.");
       return;
     }
     setIsSavingProject(true);
@@ -700,21 +767,25 @@ export default function ProgressPage() {
         onConfirmDate={handleSelectJoiningDate}
       />
 
-      {/* Project CRUD Modal */}
+      {/* Project CRUD Modal (GitHub-only import) */}
       <ProjectFormModal
         isOpen={isProjectModalOpen}
         onClose={() => setIsProjectModalOpen(false)}
         editingProject={editingProject}
+        githubUsername={githubUsername}
+        githubRepos={githubRepos}
+        loadingGithubRepos={loadingGithubRepos}
+        existingGithubUrls={existingGithubUrls}
+        onConnectGithub={handleConnectGithub}
+        onRefreshGithubRepos={() => {
+          if (githubUsername) void loadGithubReposFromBrowser(githubUsername);
+        }}
+        onSelectRepo={handleSelectGithubRepo}
         projTitle={projTitle}
-        setProjTitle={setProjTitle}
         projDesc={projDesc}
-        setProjDesc={setProjDesc}
         projTech={projTech}
-        setProjTech={setProjTech}
         projGithub={projGithub}
-        setProjGithub={setProjGithub}
         projLive={projLive}
-        setProjLive={setProjLive}
         isSavingProject={isSavingProject}
         onSaveProject={handleSaveProject}
       />

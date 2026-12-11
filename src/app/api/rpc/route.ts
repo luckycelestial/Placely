@@ -67,25 +67,25 @@ export async function POST(req: Request) {
 
     const contentLengthHeader = req.headers.get("content-length");
     if (contentLengthHeader && Number(contentLengthHeader) > MAX_RPC_BODY_BYTES) {
-      return NextResponse.json(
+      return finalize(NextResponse.json(
         { success: false, error: "Request payload exceeds 1 MiB limit." },
         { status: 413 }
-      );
+      ));
     }
     const rawText = await req.text();
     if (Buffer.byteLength(rawText, "utf8") > MAX_RPC_BODY_BYTES) {
-      return NextResponse.json(
+      return finalize(NextResponse.json(
         { success: false, error: "Request payload exceeds 1 MiB limit." },
         { status: 413 }
-      );
+      ));
     }
     const rawBody = JSON.parse(rawText);
     const envelope = rpcRequestEnvelopeSchema.safeParse(rawBody);
     if (!envelope.success) {
-      return NextResponse.json(
+      return finalize(NextResponse.json(
         { success: false, error: envelope.error.issues[0]?.message || "Action name is required." },
         { status: 400 }
-      );
+      ));
     }
 
     const { action, args, turnstileToken } = envelope.data;
@@ -97,17 +97,17 @@ export async function POST(req: Request) {
         limit: 15,
         windowMs: 60_000,
       });
-      if (!expensiveRl.allowed) return rateLimitExceededResponse(expensiveRl.retryAfterSeconds);
+      if (!expensiveRl.allowed) return finalize(rateLimitExceededResponse(expensiveRl.retryAfterSeconds));
     }
 
     // 1. Strict Allowlist Gate: Reject unapproved actions or generic database helpers
     const policy = ACTION_POLICIES[action];
     if (!policy) {
       console.warn(`[Security Gate] Blocked unregistered action: '${action}'`);
-      return NextResponse.json(
+      return finalize(NextResponse.json(
         { success: false, error: `Action '${action}' is not permitted.` },
         { status: 403 }
-      );
+      ));
     }
 
     // 2. Authentication Enforcement: Require an authenticated session by default

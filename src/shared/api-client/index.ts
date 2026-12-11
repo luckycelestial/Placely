@@ -41,30 +41,77 @@ export async function apiCallProtected<T = any>(
   return invokeRpc<T>(action, args, turnstileToken);
 }
 
+const DEDUPED_READ_ACTIONS = new Set([
+  "getStudentProfile",
+  "getNotices",
+  "getMyConsentStatus",
+  "getSystemSettings",
+  "getDrives",
+  "getCompanies",
+  "getDistinctBatches",
+  "getDistinctDepartments",
+]);
+const READ_CACHE_TTL_MS = 2_000;
+const inflightReads = new Map<string, Promise<unknown>>();
+const recentReadCache = new Map<string, { data: unknown; expiresAt: number }>();
+
 async function invokeRpc<T = any>(action: string, args: unknown[], turnstileToken?: string): Promise<T> {
-  const res = await fetch("/api/rpc", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(turnstileToken ? { action, args, turnstileToken } : { action, args }),
-  });
+  const isCacheableRead = !turnstileToken && DEDUPED_READ_ACTIONS.has(action);
+  const cacheKey = isCacheableRead ? `${action}:${JSON.stringify(args)}` : "";
 
-  if (!res.ok) {
-    if (res.status === 401) {
-      handleExpiredSessionRedirect();
+  if (isCacheableRead) {
+    const cached = recentReadCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
     }
-    const errorJson = await res.json().catch(() => ({}));
-    throw new Error(errorJson.error || `Server returned error HTTP ${res.status}`);
+    const inflight = inflightReads.get(cacheKey);
+    if (inflight) {
+      return inflight as Promise<T>;
+    }
+  } else {
+    recentReadCache.clear();
   }
 
-  const json = await res.json();
-  if (!json.success) {
-    throw new Error(json.error || "Operation failed on backend");
+  const run = (async () => {
+    const res = await fetch("/api/rpc", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(turnstileToken ? { action, args, turnstileToken } : { action, args }),
+    });
+
+    if (!res.ok) {
+      if (res.status === 401) {
+        handleExpiredSessionRedirect();
+      }
+      const errorJson = await res.json().catch(() => ({}));
+      throw new Error(errorJson.error || `Server returned error HTTP ${res.status}`);
+    }
+
+    const json = await res.json();
+    if (!json.success) {
+      throw new Error(json.error || "Operation failed on backend");
+    }
+
+    if (isCacheableRead) {
+      recentReadCache.set(cacheKey, { data: json.data, expiresAt: Date.now() + READ_CACHE_TTL_MS });
+    }
+
+    return json.data as T;
+  })();
+
+  if (isCacheableRead) {
+    inflightReads.set(cacheKey, run);
+    try {
+      return await run;
+    } finally {
+      inflightReads.delete(cacheKey);
+    }
   }
 
-  return json.data;
+  return run;
 }
 
 export interface UploadedFileResponse {

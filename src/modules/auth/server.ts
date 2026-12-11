@@ -6,6 +6,7 @@ export {
   extractCookieToken,
   getAuthenticatedUser,
   resolveRequestAuth,
+  refreshSessionCookiesIfNeeded,
   applyAuthCookiesToResponse,
   setSessionCookiesOnResponse,
   clearSessionCookiesOnResponse,

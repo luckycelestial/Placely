@@ -28,17 +28,6 @@ interface StudentProfile {
   profile_completion?: number;
 }
 
-interface Activity {
-  job_drives?: {
-    companies?: {
-      name?: string;
-    };
-    role_title?: string;
-  };
-  applied_at: string;
-  status: string;
-}
-
 export default function DashboardPage() {
   const [stats, setStats] = useState({
     applicationsCount: 0,
@@ -47,7 +36,6 @@ export default function DashboardPage() {
     tasksCount: 0
   });
   const [profile, setProfile] = useState<StudentProfile | null>(null);
-  const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -59,10 +47,9 @@ export default function DashboardPage() {
       }
       try {
         
-        const [statsData, profileData, activityData, noticesData] = await Promise.all([
+        const [statsData, profileData, noticesData] = await Promise.all([
           db.getStudentDashboardStats(studentId),
           db.getStudentProfile(studentId),
-          db.getStudentActivity(studentId),
           db.getNotices()
         ]);
 
@@ -108,7 +95,6 @@ export default function DashboardPage() {
           tasksCount: filteredNotices.length
         });
         setProfile(profileData);
-        setActivities(activityData);
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
       } finally {
@@ -220,40 +206,6 @@ export default function DashboardPage() {
         <div className="lg:col-span-2 space-y-8">
           {/* Active Drives */}
           <ActiveDrives />
-          
-          {/* Recent Activity */}
-          <div className="app-card overflow-hidden">
-            <div className="px-8 py-6 border-b border-border-subtle bg-background/30 flex items-center justify-between">
-              <h3 className="font-display text-xl font-bold tracking-tight">Live Dispatch</h3>
-              <div className="flex items-center gap-3">
-                <span className="text-[10px] font-black uppercase tracking-widest text-muted">Real-time Stream</span>
-                <div className="h-2 w-2 rounded-full bg-primary animate-ping" />
-              </div>
-            </div>
-            <div className="divide-y border-border-subtle">
-              {activities.map((activity, i) => (
-                <div key={i} className="flex items-center gap-5 p-6 hover:bg-background/50 transition-colors group">
-                  <div className="h-10 w-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center transition-all group-hover:scale-110 text-primary">
-                    <LuFileText size={18} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-display text-base font-bold tracking-tight group-hover:text-primary transition-colors truncate">
-                      Applied to {activity.job_drives?.companies?.name} for {activity.job_drives?.role_title}
-                    </p>
-                    <p className="font-sans text-[10px] font-bold text-muted uppercase mt-0.5 tracking-widest">
-                      {db.formatRelativeTime(activity.applied_at)} • Status: {activity.status}
-                    </p>
-                  </div>
-                  <Link href="/progress" className="h-10 w-10 rounded-full border border-border-subtle flex items-center justify-center text-muted group-hover:text-primary group-hover:border-primary transition-all flex-shrink-0">
-                    <LuArrowRight size={20} />
-                  </Link>
-                </div>
-              ))}
-              {activities.length === 0 && (
-                <div className="p-12 text-center text-muted text-sm">No recent activity found.</div>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Sidebar Content (Right) */}

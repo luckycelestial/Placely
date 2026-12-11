@@ -7,6 +7,9 @@ import {
   LuChevronRight,
   LuX,
   LuShieldCheck,
+  LuGithub,
+  LuRefreshCw,
+  LuSearch,
 } from "react-icons/lu";
 import { cn } from "@/shared/utils";
 import { DateModalData } from "../../types";
@@ -237,20 +240,36 @@ export function DateSlotPickerModal({
   );
 }
 
+export interface GithubRepoOption {
+  id: number;
+  name: string;
+  full_name: string;
+  description: string | null;
+  html_url: string;
+  homepage: string | null;
+  language: string | null;
+  topics?: string[];
+  fork: boolean;
+  stargazers_count: number;
+  updated_at: string;
+}
+
 interface ProjectFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   editingProject: any;
+  githubUsername: string | null;
+  githubRepos: GithubRepoOption[];
+  loadingGithubRepos: boolean;
+  existingGithubUrls: Set<string>;
+  onConnectGithub: () => void;
+  onRefreshGithubRepos: () => void;
+  onSelectRepo: (repo: GithubRepoOption) => void;
   projTitle: string;
-  setProjTitle: (val: string) => void;
   projDesc: string;
-  setProjDesc: (val: string) => void;
   projTech: string;
-  setProjTech: (val: string) => void;
   projGithub: string;
-  setProjGithub: (val: string) => void;
   projLive: string;
-  setProjLive: (val: string) => void;
   isSavingProject: boolean;
   onSaveProject: () => void;
 }
@@ -259,19 +278,39 @@ export function ProjectFormModal({
   isOpen,
   onClose,
   editingProject,
+  githubUsername,
+  githubRepos,
+  loadingGithubRepos,
+  existingGithubUrls,
+  onConnectGithub,
+  onRefreshGithubRepos,
+  onSelectRepo,
   projTitle,
-  setProjTitle,
   projDesc,
-  setProjDesc,
   projTech,
-  setProjTech,
   projGithub,
-  setProjGithub,
   projLive,
-  setProjLive,
   isSavingProject,
   onSaveProject,
 }: ProjectFormModalProps) {
+  const [repoSearch, setRepoSearch] = useState("");
+
+  const availableRepos = useMemo(() => {
+    const q = repoSearch.trim().toLowerCase();
+    return githubRepos.filter((repo) => {
+      const normalizedUrl = repo.html_url.toLowerCase().replace(/\/+$/, "");
+      if (!editingProject && existingGithubUrls.has(normalizedUrl)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        repo.name.toLowerCase().includes(q) ||
+        (repo.description || "").toLowerCase().includes(q) ||
+        (repo.language || "").toLowerCase().includes(q)
+      );
+    });
+  }, [githubRepos, existingGithubUrls, editingProject, repoSearch]);
+
   if (!isOpen) return null;
 
   return (
@@ -283,8 +322,9 @@ export function ProjectFormModal({
     >
       <div className="bg-surface border border-border-subtle rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
         <div className="px-6 py-4 border-b border-border-subtle bg-gradient-to-r from-primary/5 to-transparent flex items-center justify-between">
-          <h3 id="project-modal-title" className="font-display text-lg font-black tracking-tight text-foreground">
-            {editingProject ? "Edit Project" : "Add New Project"}
+          <h3 id="project-modal-title" className="font-display text-lg font-black tracking-tight text-foreground flex items-center gap-2">
+            <LuGithub size={18} className="text-primary" />
+            {editingProject ? "Sync GitHub Project" : "Import Project from GitHub"}
           </h3>
           <button
             onClick={onClose}
@@ -296,70 +336,111 @@ export function ProjectFormModal({
         </div>
 
         <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
-              Project Title *
-            </label>
-            <input
-              type="text"
-              value={projTitle}
-              onChange={(e) => setProjTitle(e.target.value)}
-              placeholder="e.g. Campus Recruitment Portal"
-              className="w-full px-4 py-3 rounded-xl border border-border-subtle bg-background font-medium text-sm text-foreground focus:outline-none focus:border-primary"
-            />
-          </div>
+          {!githubUsername ? (
+            <div className="py-8 text-center space-y-4">
+              <div className="h-14 w-14 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mx-auto">
+                <LuGithub size={28} />
+              </div>
+              <div className="space-y-1.5">
+                <p className="font-display text-base font-bold text-foreground">
+                  GitHub Account Required
+                </p>
+                <p className="text-xs text-muted max-w-sm mx-auto leading-relaxed">
+                  Projects must be imported directly from your linked GitHub repositories. Manual project entry is disabled.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onConnectGithub}
+                className="btn-primary py-3 px-6 text-xs font-black uppercase tracking-widest rounded-xl inline-flex items-center gap-2 cursor-pointer"
+              >
+                <LuGithub size={16} />
+                Connect GitHub Account
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs font-bold text-muted">
+                  Linked as <span className="text-foreground font-black">@{githubUsername}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onRefreshGithubRepos}
+                  disabled={loadingGithubRepos}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border-subtle text-[10px] font-black uppercase tracking-widest text-muted hover:text-primary hover:border-primary/40 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <LuRefreshCw size={12} className={loadingGithubRepos ? "animate-spin" : ""} />
+                  Refresh Repos
+                </button>
+              </div>
 
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
-              Description
-            </label>
-            <textarea
-              value={projDesc}
-              onChange={(e) => setProjDesc(e.target.value)}
-              placeholder="Write a brief overview of the project..."
-              rows={4}
-              className="w-full px-4 py-3 rounded-xl border border-border-subtle bg-background font-medium text-sm text-foreground focus:outline-none focus:border-primary resize-none"
-            />
-          </div>
+              <div className="relative">
+                <LuSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" size={14} />
+                <input
+                  type="text"
+                  value={repoSearch}
+                  onChange={(e) => setRepoSearch(e.target.value)}
+                  placeholder="Search your GitHub repositories..."
+                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-border-subtle bg-background text-xs font-medium text-foreground focus:outline-none focus:border-primary"
+                />
+              </div>
 
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
-              Technologies (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={projTech}
-              onChange={(e) => setProjTech(e.target.value)}
-              placeholder="e.g. Next.js, TypeScript, Tailwind, Supabase"
-              className="w-full px-4 py-3 rounded-xl border border-border-subtle bg-background font-medium text-sm text-foreground focus:outline-none focus:border-primary"
-            />
-          </div>
+              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                {loadingGithubRepos ? (
+                  <div className="py-6 text-center text-xs text-muted font-bold">
+                    Loading repositories from GitHub...
+                  </div>
+                ) : availableRepos.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-muted">
+                    No matching public repositories found on @{githubUsername}.
+                  </div>
+                ) : (
+                  availableRepos.map((repo) => {
+                    const selected = projGithub.toLowerCase().replace(/\/+$/, "") === repo.html_url.toLowerCase().replace(/\/+$/, "");
+                    return (
+                      <button
+                        key={repo.id}
+                        type="button"
+                        onClick={() => onSelectRepo(repo)}
+                        className={cn(
+                          "w-full text-left p-3 rounded-xl border transition-all cursor-pointer",
+                          selected
+                            ? "border-primary bg-primary/5"
+                            : "border-border-subtle bg-background hover:border-primary/40"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-foreground truncate">{repo.name}</span>
+                          {repo.language && (
+                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-muted shrink-0">
+                              {repo.language}
+                            </span>
+                          )}
+                        </div>
+                        {repo.description && (
+                          <p className="text-xs text-muted mt-1 line-clamp-1">{repo.description}</p>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
 
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
-              GitHub Repository URL
-            </label>
-            <input
-              type="text"
-              value={projGithub}
-              onChange={(e) => setProjGithub(e.target.value)}
-              placeholder="e.g. github.com/username/project"
-              className="w-full px-4 py-3 rounded-xl border border-border-subtle bg-background font-medium text-sm text-foreground focus:outline-none focus:border-primary"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
-              Live Demo URL
-            </label>
-            <input
-              type="text"
-              value={projLive}
-              onChange={(e) => setProjLive(e.target.value)}
-              placeholder="e.g. project-live.vercel.app"
-              className="w-full px-4 py-3 rounded-xl border border-border-subtle bg-background font-medium text-sm text-foreground focus:outline-none focus:border-primary"
-            />
-          </div>
+              {projGithub && (
+                <div className="p-4 rounded-2xl border border-border-subtle bg-background/60 space-y-2 text-xs">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-primary">
+                    Selected Repository Preview
+                  </div>
+                  <p className="font-bold text-foreground">{projTitle}</p>
+                  <p className="text-muted line-clamp-2">{projDesc || "No description on GitHub."}</p>
+                  {projTech && <p className="text-[11px] font-semibold text-foreground/80">Tech: {projTech}</p>}
+                  <p className="text-[11px] text-muted truncate">Repo: {projGithub}</p>
+                  {projLive && <p className="text-[11px] text-muted truncate">Live: {projLive}</p>}
+                </div>
+              )}
+            </>
+          )}
         </div>
 
         <div className="p-6 border-t border-border-subtle bg-background/30 flex gap-3">
@@ -369,13 +450,15 @@ export function ProjectFormModal({
           >
             Cancel
           </button>
-          <button
-            onClick={onSaveProject}
-            disabled={isSavingProject}
-            className="flex-1 btn-primary py-3 px-6 h-auto text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {isSavingProject ? "Saving..." : "Save Project"}
-          </button>
+          {githubUsername && (
+            <button
+              onClick={onSaveProject}
+              disabled={isSavingProject || !projGithub}
+              className="flex-1 btn-primary py-3 px-6 h-auto text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSavingProject ? "Saving..." : editingProject ? "Update from GitHub" : "Import Project"}
+            </button>
+          )}
         </div>
       </div>
     </div>

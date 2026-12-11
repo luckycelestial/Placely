@@ -11,6 +11,7 @@ import {
   LuMedal
 } from "react-icons/lu";
 import { cn, exportToExcel, exportToPDF } from "@/shared/utils";
+import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
 import { apiCall } from "@/shared/api-client";
 import { Sk } from "@/shared/components/ui/skeleton";
 import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
@@ -27,7 +28,7 @@ interface StudentLeaderboardRow {
   applicationsCount: number;
 }
 
-export function LeaderboardView() {
+export function LeaderboardView({ showExport = false }: { showExport?: boolean } = {}) {
   const [tab, setTab] = useState<"coding" | "drives" | "projects">("coding");
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<StudentLeaderboardRow[]>([]);
@@ -92,11 +93,8 @@ export function LeaderboardView() {
     fetchLeaderboardData();
   }, []);
 
-  // Get unique departments and batches for filtering
-  const departments = useMemo(() => {
-    const list = new Set(rows.map(r => r.department));
-    return ["All", ...Array.from(list).sort()];
-  }, [rows]);
+  // Single source of truth for department filter; batches derived from dataset
+  const departments = useMemo(() => ["All", ...DEFAULT_DEPARTMENTS], []);
 
   const batches = useMemo(() => {
     const list = new Set(rows.map(r => String(r.year)));
@@ -269,7 +267,7 @@ export function LeaderboardView() {
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-surface border border-border-subtle p-6 rounded-3xl shadow-sm space-y-4 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-surface border border-border-subtle p-4 rounded-2xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative w-full md:w-80 group">
           <LuSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-primary transition-colors" size={16} />
           <input 
@@ -312,10 +310,12 @@ export function LeaderboardView() {
               ))}
             </select>
           </div>
-          <ExportDropdown
-            onExportExcel={handleExportExcel}
-            onExportPDF={handleExportPDF}
-          />
+          {showExport && (
+            <ExportDropdown
+              onExportExcel={handleExportExcel}
+              onExportPDF={handleExportPDF}
+            />
+          )}
         </div>
       </div>
 

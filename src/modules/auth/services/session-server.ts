@@ -4,7 +4,6 @@ import { createClient, type User as SupabaseAuthUser } from "@supabase/supabase-
 import type { NextResponse } from "next/server";
 import { serverDb } from "@/infrastructure/database/server-db";
 import {
-  findStudentIdByUserId,
   findUserByEmail,
   findUserById,
   mapDbRoleToUserRole,
@@ -246,10 +245,8 @@ async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email"
   }
 
   const resolvedRole = mapDbRoleToUserRole(dbUser?.role);
-  let studentId: string | undefined = provisionedStudentId;
-  if (!studentId && resolvedRole === "student" && dbUser?.id) {
-    studentId = await findStudentIdByUserId(dbUser.id);
-  }
+  const studentId: string | undefined =
+    provisionedStudentId ?? (resolvedRole === "student" ? dbUser?.studentId : undefined);
 
   return {
     id: dbUser?.id || user.id,
@@ -409,6 +406,58 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
   }
 
   return { authUser: null, clearCookies: Boolean(accessToken) };
+}
+
+/**
+ * Lightweight session-cookie check for Next.js proxy/middleware on HTML page navigations.
+ * Verifies valid access tokens locally via cached JWKS without hitting PostgreSQL.
+ * Only refreshes via Supabase Auth when the access token is missing/expired and a refresh cookie exists.
+ */
+export async function refreshSessionCookiesIfNeeded(req: Request): Promise<Pick<ResolvedRequestAuth, "refreshedSession" | "clearCookies">> {
+  const accessToken = extractCookieToken(req, AUTH_COOKIE_NAME) || "";
+  const refreshToken = extractCookieToken(req, REFRESH_COOKIE_NAME) || "";
+
+  if (!accessToken && !refreshToken) {
+    return {};
+  }
+
+  if (accessToken) {
+    try {
+      const fastUser = await verifyAccessTokenFast(accessToken);
+      if (fastUser) {
+        return {};
+      }
+      if (fastUser === undefined) {
+        const {
+          data: { user },
+          error,
+        } = await serverDb.auth.getUser(accessToken);
+        if (!error && user) {
+          return {};
+        }
+      }
+    } catch {
+      // Fall through to refresh token attempt
+    }
+  }
+
+  if (refreshToken) {
+    const rememberMe = extractCookieToken(req, REMEMBER_ME_COOKIE_NAME) !== "0";
+    const refreshed = await refreshSupabaseSession(refreshToken);
+    if (refreshed) {
+      return {
+        refreshedSession: {
+          accessToken: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken,
+          expiresIn: refreshed.expiresIn,
+          rememberMe,
+        },
+      };
+    }
+    return { clearCookies: true };
+  }
+
+  return { clearCookies: Boolean(accessToken) };
 }
 
 /**
