@@ -13,7 +13,7 @@ import Link from "next/link";
 import { StatCard } from "@/shared/components/ui/stat-card";
 import { ProfileCompleteness } from "@/modules/students";
 import { ActiveDrives } from "@/modules/placements";
-import { NotificationInbox, isStudentInAudience } from "@/modules/communications";
+import { isStudentInAudience } from "@/modules/communications";
 import { db } from "@/shared/api-client";
 import { getActiveStudentId, isValidUuid } from "@/modules/auth";
 import { getBatchRangeFromYear } from "@/shared/utils";
@@ -39,20 +39,6 @@ interface Activity {
   status: string;
 }
 
-interface Notice {
-  id: string;
-  title: string;
-  created_at: string;
-  category?: string;
-}
-
-interface Event {
-  id: string;
-  event_date: string;
-  title: string;
-  location?: string;
-}
-
 export default function DashboardPage() {
   const [stats, setStats] = useState({
     applicationsCount: 0,
@@ -62,7 +48,6 @@ export default function DashboardPage() {
   });
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
-  const [bulletin, setBulletin] = useState<{notices: Notice[], events: Event[]}>({notices: [], events: []});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -74,12 +59,11 @@ export default function DashboardPage() {
       }
       try {
         
-        const [statsData, profileData, activityData, noticesData, eventsData] = await Promise.all([
+        const [statsData, profileData, activityData, noticesData] = await Promise.all([
           db.getStudentDashboardStats(studentId),
           db.getStudentProfile(studentId),
           db.getStudentActivity(studentId),
-          db.getNotices(),
-          db.getEvents()
+          db.getNotices()
         ]);
 
         let filteredNotices = noticesData || [];
@@ -125,7 +109,6 @@ export default function DashboardPage() {
         });
         setProfile(profileData);
         setActivities(activityData);
-        setBulletin({ notices: filteredNotices, events: eventsData });
       } catch (error) {
         console.error("Failed to load dashboard data:", error);
       } finally {
@@ -235,9 +218,6 @@ export default function DashboardPage() {
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Main Content (Left) */}
         <div className="lg:col-span-2 space-y-8">
-          {/* Mission Control - Action Inbox */}
-          <NotificationInbox />
-          
           {/* Active Drives */}
           <ActiveDrives />
           
@@ -287,54 +267,6 @@ export default function DashboardPage() {
               "Add project details"
             ] : []}
           />
-          
-          <div className="app-card">
-            <div className="px-8 py-6 border-b border-border-subtle bg-background/30 flex items-center justify-between">
-              <h3 className="font-display text-xl font-bold tracking-tight">Bulletin Board</h3>
-              <LuBell className="text-muted" size={18} />
-            </div>
-            <div className="p-6 space-y-6">
-              {bulletin.events.map((event) => (
-                <div key={event.id} className="group cursor-pointer">
-                  <p className="font-sans text-[10px] font-black text-primary uppercase tracking-[0.15em]">
-                    {new Date(event.event_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, {new Date(event.event_date).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
-                  </p>
-                  <p className="font-display text-lg font-bold mt-1 leading-tight group-hover:text-primary transition-colors">{event.title}</p>
-                  <p className="text-[10px] font-black text-muted mt-2 uppercase tracking-widest">{event.location}</p>
-                </div>
-              ))}
-              {bulletin.notices.slice(0, 2).map((notice) => (
-                <div key={notice.id} className="group cursor-pointer border-t border-border-subtle pt-6 first:border-t-0 first:pt-0">
-                  <span className="inline-block px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[8px] font-black uppercase tracking-widest mb-2">
-                    {notice.category}
-                  </span>
-                  <p className="font-display text-base font-bold group-hover:text-primary transition-colors leading-tight">{notice.title}</p>
-                  <p className="font-sans text-[10px] font-bold text-muted uppercase mt-1.5 tracking-widest">
-                    Posted {db.formatRelativeTime(notice.created_at)}
-                  </p>
-                </div>
-              ))}
-              {bulletin.events.length === 0 && bulletin.notices.length === 0 && (
-                <div className="p-6 text-center text-muted text-xs">No updates at this time.</div>
-              )}
-            </div>
-            <div className="p-6 bg-background/30 border-t border-border-subtle">
-              <button className="w-full text-center text-[10px] font-black uppercase tracking-widest text-muted hover:text-primary transition-colors">
-                Sync to Calendar
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Support / Snapshot */}
-          <div className="app-card p-6 bg-primary/5 border-primary/20">
-            <h4 className="font-display text-base font-bold tracking-tight">Need Assistance?</h4>
-            <p className="text-[10px] font-medium text-muted mt-2 leading-relaxed">
-              Your placement officer is available for 1-on-1 career coaching.
-            </p>
-            <Link href="/profile" className="block mt-4 w-full py-2.5 rounded-full bg-surface border border-border-subtle text-[9px] font-black text-center uppercase tracking-widest hover:border-primary hover:text-primary transition-all">
-              Book a Session
-            </Link>
-          </div>
         </div>
       </div>
     </div>

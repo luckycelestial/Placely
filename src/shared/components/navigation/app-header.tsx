@@ -12,7 +12,7 @@ import {
   LuInfo,
 } from "react-icons/lu";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { db, formatRelativeTime } from "@/shared/api-client";
 import { cn } from "@/shared/utils/cn";
 import { createPortal } from "react-dom";
@@ -57,6 +57,37 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const notificationContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setIsNotificationsOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isNotificationsOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        notificationContainerRef.current &&
+        !notificationContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsNotificationsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isNotificationsOpen]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -173,7 +204,7 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="relative">
+          <div className="relative" ref={notificationContainerRef}>
             <button
               onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
               className="relative flex h-10 w-10 items-center justify-center rounded-full hover:bg-primary/5 transition-all group cursor-pointer"
@@ -186,9 +217,7 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
             </button>
 
             {isNotificationsOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsNotificationsOpen(false)} />
-                <div className="absolute right-0 mt-3 w-[450px] max-w-[calc(100vw-2rem)] max-h-[580px] flex flex-col bg-surface border border-border-subtle rounded-3xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
+              <div className="absolute right-0 mt-3 w-[450px] max-w-[calc(100vw-2rem)] max-h-[580px] flex flex-col bg-surface border border-border-subtle rounded-3xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
                   <div className="px-6 py-4 border-b border-border-subtle bg-background/30 flex items-center justify-between">
                     <div>
                       <h3 className="font-display text-sm font-black tracking-tight text-foreground">
@@ -284,7 +313,6 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
                     )}
                   </div>
                 </div>
-              </>
             )}
           </div>
 
