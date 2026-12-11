@@ -3,11 +3,7 @@ import { isPrivilegedStaffRole, type AuthenticatedUser } from "../types";
 import { sanitizeStudentProfilePayload } from "@/modules/students/server";
 import { stripDocumentVerificationMetadata } from "@/modules/documents/server";
 
-export const BOT_PROTECTED_ACTIONS: Record<string, string> = {
-  applyToDrive: "job_apply",
-  applyToDriveWithForm: "job_apply",
-  createStudent: "student_create",
-};
+export const BOT_PROTECTED_ACTIONS: Record<string, string> = {};
 
 export type RoleRequirement = "admin" | "staff" | "student" | "authenticated" | "public";
 

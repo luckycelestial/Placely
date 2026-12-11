@@ -1,7 +1,14 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/shared/errors/api-error";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/shared/security/rate-limit";
-import { verifyTurnstileToken } from "@/infrastructure/integrations";
+import {
+  verifyTurnstileToken,
+  createTurnstilePassToken,
+  verifyTurnstilePassToken,
+  TURNSTILE_PASS_COOKIE,
+  TURNSTILE_PASS_TTL_SECONDS,
+} from "@/infrastructure/integrations";
 
 const ALLOWED_TURNSTILE_ACTIONS = new Set([
   "login",
@@ -10,6 +17,21 @@ const ALLOWED_TURNSTILE_ACTIONS = new Set([
   "profile_update",
   "document_upload",
 ]);
+
+export async function GET() {
+  try {
+    const cookieStore = await cookies();
+    const passCookie = cookieStore.get(TURNSTILE_PASS_COOKIE)?.value;
+    const status = verifyTurnstilePassToken(passCookie);
+    return NextResponse.json({
+      ok: true,
+      verified: status.valid,
+      expiresAt: status.expiresAt ?? null,
+    });
+  } catch (error: unknown) {
+    return handleApiError(error, "Turnstile Status Error", { ok: false, verified: false });
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -20,7 +42,20 @@ export async function POST(req: Request) {
     const { token, action } = body;
     const remoteIp = getClientIp(req);
 
-    if (!token || typeof action !== "string" || !ALLOWED_TURNSTILE_ACTIONS.has(action)) {
+    if (typeof action !== "string" || !ALLOWED_TURNSTILE_ACTIONS.has(action)) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid or missing Turnstile token or action" },
+        { status: 400 }
+      );
+    }
+
+    const cookieStore = await cookies();
+    const existingPass = verifyTurnstilePassToken(cookieStore.get(TURNSTILE_PASS_COOKIE)?.value);
+    if (existingPass.valid) {
+      return NextResponse.json({ ok: true, action, cached: true, expiresAt: existingPass.expiresAt });
+    }
+
+    if (!token || typeof token !== "string") {
       return NextResponse.json(
         { ok: false, error: "Invalid or missing Turnstile token or action" },
         { status: 400 }
@@ -40,7 +75,18 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ ok: true, action: result.action });
+    const res = NextResponse.json({ ok: true, action: result.action });
+    const pass = createTurnstilePassToken(TURNSTILE_PASS_TTL_SECONDS);
+    if (pass) {
+      res.cookies.set(TURNSTILE_PASS_COOKIE, pass.token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: TURNSTILE_PASS_TTL_SECONDS,
+      });
+    }
+    return res;
   } catch (error: unknown) {
     return handleApiError(error, "Turnstile Verify Error", { ok: false });
   }

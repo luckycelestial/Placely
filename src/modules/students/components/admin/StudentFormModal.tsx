@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
-import { TurnstileWidget } from "@/modules/auth";
-import { toast } from "sonner";
 import { DEPARTMENTS, type AdminStudent } from "../../types";
 import { getBatchRangeFromYear } from "@/shared/utils/batch-utils";
 
@@ -22,7 +20,7 @@ interface AddStudentModalProps {
   student: AddStudentFormData;
   batchOptions: { value: string; label: string }[];
   onChange: (updated: AddStudentFormData) => void;
-  onSubmit: (e: React.FormEvent, turnstileToken?: string) => void;
+  onSubmit: (e: React.FormEvent) => void;
   onClose: () => void;
 }
 
@@ -35,13 +33,8 @@ export function AddStudentModal({
   onSubmit,
   onClose,
 }: AddStudentModalProps) {
-  const [turnstileToken, setTurnstileToken] = useState("");
-
   useEffect(() => {
-    if (!isOpen) {
-      setTurnstileToken("");
-      return;
-    }
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -51,11 +44,7 @@ export function AddStudentModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!turnstileToken) {
-      toast.error("Please complete the Cloudflare security verification.");
-      return;
-    }
-    onSubmit(e, turnstileToken);
+    onSubmit(e);
   };
 
   if (!isOpen) return null;
@@ -140,15 +129,6 @@ export function AddStudentModal({
               options={batchOptions}
               value={student.year}
               onChange={value => onChange({ ...student, year: value })}
-            />
-          </div>
-
-          <div className="py-2 flex justify-center">
-            <TurnstileWidget
-              action="student_create"
-              onSuccess={(tok) => setTurnstileToken(tok)}
-              onError={() => setTurnstileToken("")}
-              onExpire={() => setTurnstileToken("")}
             />
           </div>
 

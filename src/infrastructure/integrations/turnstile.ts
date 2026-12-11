@@ -1,4 +1,8 @@
 import "server-only";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+
+export const TURNSTILE_PASS_COOKIE = "placely_turnstile_pass";
+export const TURNSTILE_PASS_TTL_SECONDS = 30 * 60; // 30 minutes
 
 const expectedHostnames = new Set(
   (process.env.TURNSTILE_HOSTNAMES ?? "localhost,127.0.0.1")
@@ -100,4 +104,61 @@ export async function verifyTurnstileToken(params: {
     // Fail closed
     return { success: false, error: "Bot verification service unavailable" };
   }
+}
+
+function getPassSigningKey(): string | null {
+  return process.env.TURNSTILE_SECRET || null;
+}
+
+function signPassPayload(payload: string, secret: string): string {
+  return createHmac("sha256", secret)
+    .update(`placely:turnstile-pass:v1:${payload}`)
+    .digest("hex");
+}
+
+export function createTurnstilePassToken(ttlSeconds = TURNSTILE_PASS_TTL_SECONDS): {
+  token: string;
+  expiresAt: number;
+} | null {
+  const secret = getPassSigningKey();
+  if (!secret) return null;
+
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+  const nonce = randomBytes(12).toString("hex");
+  const payload = `${expiresAt}.${nonce}`;
+  const sig = signPassPayload(payload, secret);
+  return { token: `${payload}.${sig}`, expiresAt };
+}
+
+export function verifyTurnstilePassToken(cookieValue: string | null | undefined): {
+  valid: boolean;
+  expiresAt?: number;
+} {
+  if (!cookieValue || typeof cookieValue !== "string") {
+    return { valid: false };
+  }
+  const secret = getPassSigningKey();
+  if (!secret) {
+    return { valid: false };
+  }
+
+  const parts = cookieValue.split(".");
+  if (parts.length !== 3) {
+    return { valid: false };
+  }
+
+  const [expiresAtStr, nonce, providedSig] = parts;
+  const expiresAt = Number(expiresAtStr);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || !nonce || !providedSig) {
+    return { valid: false };
+  }
+
+  const expectedSig = signPassPayload(`${expiresAtStr}.${nonce}`, secret);
+  const a = Buffer.from(providedSig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return { valid: false };
+  }
+
+  return { valid: true, expiresAt };
 }

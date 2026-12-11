@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense, useMemo, useCallback } from "react";
 import { LuUpload, LuUserPlus } from "react-icons/lu";
-import { db, apiCallProtected } from "@/shared/api-client";
+import { db } from "@/shared/api-client";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getSystemSettings } from "@/modules/administration";
 import { getBatchList } from "@/shared/utils/batch-utils";
@@ -298,15 +298,11 @@ function StudentsPageContent() {
     }
   };
 
-  const handleAddStudent = async (e: React.FormEvent, turnstileToken?: string) => {
+  const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      if (!turnstileToken) {
-        throw new Error("Security verification token required.");
-      }
-
-      await apiCallProtected("createStudent", turnstileToken, newStudent);
+      await db.createStudent(newStudent);
       setIsAddModalOpen(false);
       setNewStudent({ name: "", email: "", personalEmail: "", regNo: "", dept: "CSE", year: batchOptions[3]?.value || "" });
       toast.success("Student created successfully!");

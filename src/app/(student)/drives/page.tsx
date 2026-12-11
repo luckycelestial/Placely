@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { LuSearch, LuFilter, LuChevronDown } from "react-icons/lu";
-import { db, apiCallProtected } from "@/shared/api-client";
+import { db } from "@/shared/api-client";
 import { cn } from "@/shared/utils";
 import { toast } from "sonner";
 import { Sk } from "@/shared/components/ui/skeleton";
@@ -141,7 +141,7 @@ export default function JobDrivesPage() {
   }, [studentProfile, isPlacementLocked]);
 
   // ---------- Apply to drive ----------
-  const handleApply = async (driveId: string, turnstileToken?: string) => {
+  const handleApply = async (driveId: string) => {
     const activeStudentId = getActiveStudentId();
     const drive = drives.find(d => d.id === driveId);
     const bypassList = drive?.eligibility_rules?.bypass_placement_lock_students || [];
@@ -153,11 +153,7 @@ export default function JobDrivesPage() {
     }
     setIsApplying(true);
     try {
-      if (!turnstileToken) {
-        throw new Error("Bot security check required before applying.");
-      }
-
-      await apiCallProtected("applyToDrive", turnstileToken, activeStudentId, driveId);
+      await db.applyToDrive(activeStudentId, driveId);
       setAppliedDriveIds((prev) => new Set([...prev, driveId]));
       toast.success("Application submitted successfully!");
       setSelectedDrive(null);

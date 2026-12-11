@@ -10,6 +10,8 @@ export default function TenantEntryPage() {
   const router = useRouter();
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [hasTurnstilePass, setHasTurnstilePass] = useState(false);
+  const [checkingTurnstilePass, setCheckingTurnstilePass] = useState(true);
   const turnstileRef = useRef<TurnstileWidgetRef>(null);
 
   useEffect(() => {
@@ -19,10 +21,24 @@ export default function TenantEntryPage() {
       new URLSearchParams(window.location.search).has("code");
     if (hasOAuthParams) {
       router.replace(`/auth/callback${window.location.search}${window.location.hash}`);
+      return;
     }
+
+    fetch("/api/turnstile/verify", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.verified) {
+          setHasTurnstilePass(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingTurnstilePass(false));
   }, [router]);
 
   const verifyBotProtection = async (action: string) => {
+    if (hasTurnstilePass) {
+      return true;
+    }
     if (!turnstileToken) {
       toast.error("Please complete the Cloudflare security verification.");
       return false;
@@ -31,12 +47,14 @@ export default function TenantEntryPage() {
       const res = await fetch("/api/turnstile/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ token: turnstileToken, action }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Security verification failed");
       }
+      setHasTurnstilePass(true);
       return true;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Security verification failed";
@@ -156,17 +174,19 @@ export default function TenantEntryPage() {
               <span>Continue with Google</span>
             </button>
 
-            {/* Cloudflare Turnstile Bot Protection */}
-            <div className="py-1">
-              <TurnstileWidget
-                ref={turnstileRef}
-                action="login"
-                onSuccess={(tok) => setTurnstileToken(tok)}
-                onError={() => setTurnstileToken("")}
-                onExpire={() => setTurnstileToken("")}
-                theme="dark"
-              />
-            </div>
+            {/* Cloudflare Turnstile Bot Protection (cached for 30 minutes after verification) */}
+            {!checkingTurnstilePass && !hasTurnstilePass && (
+              <div className="py-1">
+                <TurnstileWidget
+                  ref={turnstileRef}
+                  action="login"
+                  onSuccess={(tok) => setTurnstileToken(tok)}
+                  onError={() => setTurnstileToken("")}
+                  onExpire={() => setTurnstileToken("")}
+                  theme="dark"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-4">
