@@ -92,6 +92,7 @@ export async function POST(req: Request) {
     const refreshToken = rawRefreshToken;
     const rawExpiresIn = typeof body?.expires_in === "number" && Number.isFinite(body.expires_in) ? body.expires_in : undefined;
     const expiresIn = rawExpiresIn !== undefined ? Math.max(60, Math.min(86_400, Math.floor(rawExpiresIn))) : undefined;
+    const rememberMe = body?.remember_me !== false;
 
     if (!accessToken) {
       return NextResponse.json(
@@ -124,6 +125,7 @@ export async function POST(req: Request) {
       accessToken,
       refreshToken,
       expiresIn,
+      rememberMe,
     });
 
     return res;

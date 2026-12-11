@@ -26,6 +26,11 @@ export default function AuthCallbackPage() {
           return;
         }
 
+        const rememberMe =
+          typeof window !== "undefined"
+            ? localStorage.getItem("placely_remember_me") !== "false"
+            : true;
+
         // Exchange token for an HttpOnly session cookie & resolve role/student profile
         const res = await fetch("/api/auth/session", {
           method: "POST",
@@ -35,6 +40,7 @@ export default function AuthCallbackPage() {
             access_token: session.access_token,
             refresh_token: session.refresh_token,
             expires_in: session.expires_in,
+            remember_me: rememberMe,
           }),
         });
         const profile = await res.json();

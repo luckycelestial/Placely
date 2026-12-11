@@ -12,10 +12,14 @@ export default function TenantEntryPage() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [hasTurnstilePass, setHasTurnstilePass] = useState(false);
   const [checkingTurnstilePass, setCheckingTurnstilePass] = useState(true);
+  const [rememberMe, setRememberMe] = useState(true);
   const turnstileRef = useRef<TurnstileWidgetRef>(null);
+  const passExchangeRef = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    setRememberMe(localStorage.getItem("placely_remember_me") !== "false");
+
     const hasOAuthParams =
       window.location.hash.includes("access_token=") ||
       new URLSearchParams(window.location.search).has("code");
@@ -35,39 +39,58 @@ export default function TenantEntryPage() {
       .finally(() => setCheckingTurnstilePass(false));
   }, [router]);
 
+  const exchangeTurnstileToken = (token: string, action: string): Promise<boolean> => {
+    if (passExchangeRef.current) {
+      return passExchangeRef.current;
+    }
+    const promise = (async () => {
+      try {
+        const res = await fetch("/api/turnstile/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ token, action }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Security verification failed");
+        }
+        setHasTurnstilePass(true);
+        return true;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Security verification failed";
+        toast.error(msg);
+        turnstileRef.current?.reset();
+        setTurnstileToken("");
+        return false;
+      } finally {
+        passExchangeRef.current = null;
+      }
+    })();
+    passExchangeRef.current = promise;
+    return promise;
+  };
+
   const verifyBotProtection = async (action: string) => {
     if (hasTurnstilePass) {
       return true;
+    }
+    if (passExchangeRef.current) {
+      return passExchangeRef.current;
     }
     if (!turnstileToken) {
       toast.error("Please complete the Cloudflare security verification.");
       return false;
     }
-    try {
-      const res = await fetch("/api/turnstile/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ token: turnstileToken, action }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Security verification failed");
-      }
-      setHasTurnstilePass(true);
-      return true;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Security verification failed";
-      toast.error(msg);
-      turnstileRef.current?.reset();
-      setTurnstileToken("");
-      return false;
-    }
+    return exchangeTurnstileToken(turnstileToken, action);
   };
 
   const handleGoogleSignIn = async () => {
     setIsLoggingIn(true);
     try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem("placely_remember_me", String(rememberMe));
+      }
       const verified = await verifyBotProtection("login");
       if (!verified) {
         setIsLoggingIn(false);
@@ -174,13 +197,33 @@ export default function TenantEntryPage() {
               <span>Continue with Google</span>
             </button>
 
+            {/* Remember Me */}
+            <label className="flex items-center gap-2.5 text-xs font-semibold text-muted cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setRememberMe(next);
+                  if (typeof window !== "undefined") {
+                    localStorage.setItem("placely_remember_me", String(next));
+                  }
+                }}
+                className="h-4 w-4 rounded border-border-subtle accent-primary cursor-pointer"
+              />
+              <span>Remember me on this device</span>
+            </label>
+
             {/* Cloudflare Turnstile Bot Protection (cached for 30 minutes after verification) */}
             {!checkingTurnstilePass && !hasTurnstilePass && (
               <div className="py-1">
                 <TurnstileWidget
                   ref={turnstileRef}
                   action="login"
-                  onSuccess={(tok) => setTurnstileToken(tok)}
+                  onSuccess={(tok) => {
+                    setTurnstileToken(tok);
+                    void exchangeTurnstileToken(tok, "login");
+                  }}
                   onError={() => setTurnstileToken("")}
                   onExpire={() => setTurnstileToken("")}
                   theme="dark"

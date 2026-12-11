@@ -14,6 +14,7 @@ import type { AuthenticatedUser } from "../types";
 
 export const AUTH_COOKIE_NAME = "placely-access-token";
 export const REFRESH_COOKIE_NAME = "placely-refresh-token";
+export const REMEMBER_ME_COOKIE_NAME = "placely-remember-me";
 
 const DEFAULT_ACCESS_MAX_AGE_SECONDS = 60 * 60; // 1 hour (matches standard Supabase JWT expiry)
 const REFRESH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -32,6 +33,7 @@ export interface ResolvedRequestAuth {
     accessToken: string;
     refreshToken: string;
     expiresIn: number;
+    rememberMe?: boolean;
   };
   clearCookies?: boolean;
 }
@@ -158,39 +160,51 @@ export function extractCookieToken(req: Request, name: string): string | null {
   return null;
 }
 
-function getBaseCookieOptions(maxAge: number) {
+function getBaseCookieOptions(maxAge?: number) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
-    maxAge,
+    ...(typeof maxAge === "number" ? { maxAge } : {}),
   };
 }
 
 export function setSessionCookiesOnResponse(
   res: NextResponse,
-  tokens: { accessToken: string; refreshToken?: string; expiresIn?: number }
+  tokens: { accessToken: string; refreshToken?: string; expiresIn?: number; rememberMe?: boolean }
 ) {
+  const persistent = tokens.rememberMe !== false;
   const accessMaxAge =
     typeof tokens.expiresIn === "number" && tokens.expiresIn > 0
       ? Math.floor(tokens.expiresIn)
       : DEFAULT_ACCESS_MAX_AGE_SECONDS;
 
-  res.cookies.set(AUTH_COOKIE_NAME, tokens.accessToken, getBaseCookieOptions(accessMaxAge));
+  res.cookies.set(
+    AUTH_COOKIE_NAME,
+    tokens.accessToken,
+    getBaseCookieOptions(persistent ? accessMaxAge : undefined)
+  );
 
   if (tokens.refreshToken) {
     res.cookies.set(
       REFRESH_COOKIE_NAME,
       tokens.refreshToken,
-      getBaseCookieOptions(REFRESH_COOKIE_MAX_AGE_SECONDS)
+      getBaseCookieOptions(persistent ? REFRESH_COOKIE_MAX_AGE_SECONDS : undefined)
     );
   }
+
+  res.cookies.set(
+    REMEMBER_ME_COOKIE_NAME,
+    persistent ? "1" : "0",
+    getBaseCookieOptions(persistent ? REFRESH_COOKIE_MAX_AGE_SECONDS : undefined)
+  );
 }
 
 export function clearSessionCookiesOnResponse(res: NextResponse) {
   res.cookies.set(AUTH_COOKIE_NAME, "", getBaseCookieOptions(0));
   res.cookies.set(REFRESH_COOKIE_NAME, "", getBaseCookieOptions(0));
+  res.cookies.set(REMEMBER_ME_COOKIE_NAME, "", getBaseCookieOptions(0));
 }
 
 export function applyAuthCookiesToResponse(
@@ -377,6 +391,7 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
   }
 
   if (refreshToken) {
+    const rememberMe = extractCookieToken(req, REMEMBER_ME_COOKIE_NAME) !== "0";
     const refreshed = await refreshSupabaseSession(refreshToken);
     if (refreshed) {
       const authUser = await resolveDbUserIdentity(refreshed.user);
@@ -386,6 +401,7 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
           accessToken: refreshed.accessToken,
           refreshToken: refreshed.refreshToken,
           expiresIn: refreshed.expiresIn,
+          rememberMe,
         },
       };
     }
