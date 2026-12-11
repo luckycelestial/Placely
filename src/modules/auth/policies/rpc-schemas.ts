@@ -55,11 +55,19 @@ const paginationObjectSchema = z
     offset: z.coerce.number().int().min(0).max(100_000).optional(),
     search: boundedStr(200).optional(),
     department: boundedStr(100).optional(),
+    dept: z.union([boundedStr(200), z.array(boundedStr(100)).max(25)]).optional(),
     batch: z.coerce.number().int().min(2000).max(2100).optional(),
     year: z.coerce.number().int().min(2000).max(2100).optional(),
     status: boundedStr(64).optional(),
     minCgpa: z.coerce.number().min(0).max(10).optional(),
+    maxCgpa: z.coerce.number().min(0).max(10).optional(),
     minLeetcode: z.coerce.number().int().min(0).max(10_000).optional(),
+    specialization: z.union([boundedStr(200), z.array(boundedStr(100)).max(25)]).optional(),
+    specializationMode: z.enum(["any", "all"]).optional(),
+    company: boundedStr(200).optional(),
+    interest: z.union([boundedStr(200), z.array(boundedStr(100)).max(25)]).optional(),
+    interestMode: z.enum(["any", "all"]).optional(),
+    lightweight: z.boolean().optional(),
   })
   .strict();
 
@@ -249,7 +257,23 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
   deleteStudentProject: z.tuple([uuidStr]),
   getStudentDocuments: z.tuple([uuidStr]),
   getStudentDocumentsOverview: z.tuple([uuidStr]),
-  seedStudentDefaultDocuments: z.tuple([uuidStr]),
+  seedStudentDefaultDocuments: z.tuple([
+    uuidStr,
+    z
+      .array(
+        z
+          .object({
+            title: nonEmptyStr.max(200),
+            document_type: nonEmptyStr.max(100),
+            url: boundedStr(2048),
+            storage_path: boundedStr(500).optional(),
+            is_required: z.boolean().optional(),
+          })
+          .strict()
+      )
+      .max(25)
+      .optional(),
+  ]),
   createStudentDocumentEntry: z.tuple([
     z
       .object({

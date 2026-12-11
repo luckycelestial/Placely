@@ -44,12 +44,17 @@ export default function StudentLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [verifiedStudentId, setVerifiedStudentId] = useState<string | null>(() => readCachedStudentId());
+  const [verifiedStudentId, setVerifiedStudentId] = useState<string | null>(null);
   const [requiresPolicyConsent, setRequiresPolicyConsent] = useState(false);
   const [acknowledgingConsent, setAcknowledgingConsent] = useState(false);
 
   useEffect(() => {
     let active = true;
+    const cachedId = readCachedStudentId();
+    if (cachedId) {
+      setLoggedStudentId(cachedId);
+      setVerifiedStudentId(cachedId);
+    }
 
     async function verifyStudentSession() {
       try {

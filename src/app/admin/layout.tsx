@@ -32,10 +32,13 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(() => readCachedAdminFlag());
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
+    if (readCachedAdminFlag()) {
+      setIsAdmin(true);
+    }
 
     async function checkAdmin() {
       try {
