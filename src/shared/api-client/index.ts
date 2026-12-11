@@ -51,7 +51,7 @@ const DEDUPED_READ_ACTIONS = new Set([
   "getDistinctBatches",
   "getDistinctDepartments",
 ]);
-const READ_CACHE_TTL_MS = 2_000;
+const READ_CACHE_TTL_MS = 30_000;
 const inflightReads = new Map<string, Promise<unknown>>();
 const recentReadCache = new Map<string, { data: unknown; expiresAt: number }>();
 

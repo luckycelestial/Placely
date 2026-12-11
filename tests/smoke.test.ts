@@ -57,6 +57,6 @@ test('Smoke Test: Infrastructure Metrics & Free Tier Budget Checks', async () =>
   assert.ok(typeof metrics.database.latencyMs === 'number');
   assert.ok(metrics.database.totalRows >= 0);
   assert.ok(metrics.quotas.supabase.usagePercent <= 100);
-  assert.equal(metrics.quotas.cloudflareR2.costUsd, 0.0);
+  assert.equal(metrics.quotas.googleDrive.costUsd, 0.0);
   assert.equal(metrics.quotas.cloudflareWorkers.costUsd, 0.0);
 });

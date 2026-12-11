@@ -3,7 +3,27 @@ import { prisma } from '@/infrastructure/database/prisma';
 import type { Prisma, StudentProject } from '@prisma/client';
 import type { CreateStudentInput } from '../types';
 
+function normalizeProjectSkills(payload: Record<string, unknown>): Prisma.InputJsonValue | undefined {
+  if (payload.skills !== undefined) {
+    return payload.skills as Prisma.InputJsonValue;
+  }
+  if (typeof payload.technologies === 'string') {
+    const list = payload.technologies
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return list as Prisma.InputJsonValue;
+  }
+  if (Array.isArray(payload.technologies)) {
+    return payload.technologies as Prisma.InputJsonValue;
+  }
+  return undefined;
+}
+
 function mapProjectToSnake(p: StudentProject) {
+  const skillsArr = Array.isArray(p.skills)
+    ? p.skills.filter((s): s is string => typeof s === 'string')
+    : [];
   return {
     id: p.id,
     student_id: p.studentId,
@@ -12,6 +32,7 @@ function mapProjectToSnake(p: StudentProject) {
     github_url: p.githubUrl,
     live_url: p.liveUrl,
     skills: p.skills,
+    technologies: skillsArr.join(', '),
     created_at: p.createdAt.toISOString(),
     updated_at: p.updatedAt.toISOString(),
   };
@@ -159,6 +180,7 @@ export async function findStudentProjectsByStudentId(studentId: string) {
 }
 
 export async function insertStudentProject(payload: Record<string, unknown>) {
+  const skills = normalizeProjectSkills(payload);
   const created = await prisma.studentProject.create({
     data: {
       studentId: String(payload.student_id ?? payload.studentId ?? ''),
@@ -166,7 +188,7 @@ export async function insertStudentProject(payload: Record<string, unknown>) {
       description: (payload.description as string | null | undefined) ?? null,
       githubUrl: (payload.github_url as string | null | undefined) ?? (payload.githubUrl as string | null | undefined) ?? null,
       liveUrl: (payload.live_url as string | null | undefined) ?? (payload.liveUrl as string | null | undefined) ?? null,
-      skills: (payload.skills ?? undefined) as Prisma.InputJsonValue | undefined,
+      skills,
     },
   });
   return mapProjectToSnake(created);
@@ -182,8 +204,9 @@ export async function updateStudentProjectById(id: string, payload: Record<strin
   if (payload.live_url !== undefined || payload.liveUrl !== undefined) {
     data.liveUrl = ((payload.live_url ?? payload.liveUrl) as string | null) ?? null;
   }
-  if (payload.skills !== undefined) {
-    data.skills = payload.skills as Prisma.InputJsonValue;
+  const normalizedSkills = normalizeProjectSkills(payload);
+  if (normalizedSkills !== undefined) {
+    data.skills = normalizedSkills;
   }
 
   const updated = await prisma.studentProject.update({

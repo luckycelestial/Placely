@@ -709,7 +709,7 @@ export default function DocumentsCenterPage() {
             <h3 className="font-display text-2xl font-black tracking-tight mb-6">Add New Document</h3>
             
             <form onSubmit={handleAddSubmit} className="space-y-6">
-              {/* Method Toggle: R2 File vs External Link */}
+              {/* Method Toggle: File Upload vs External Link */}
               <div className="flex bg-surface p-1 rounded-2xl border border-border-subtle">
                 <button
                   type="button"
@@ -719,7 +719,7 @@ export default function DocumentsCenterPage() {
                     uploadMode === "file" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
                   )}
                 >
-                  <LuCloudUpload size={15} /> Upload File (R2)
+                  <LuCloudUpload size={15} /> Upload File
                 </button>
                 <button
                   type="button"
@@ -729,7 +729,7 @@ export default function DocumentsCenterPage() {
                     uploadMode === "link" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
                   )}
                 >
-                  <LuLink size={15} /> Drive / URL
+                  <LuLink size={15} /> External Link
                 </button>
               </div>
 
@@ -795,7 +795,7 @@ export default function DocumentsCenterPage() {
                     ) : (
                       <div className="text-center">
                         <p className="text-xs font-bold text-foreground">Click to select file</p>
-                        <p className="text-[10px] text-muted mt-0.5">Stored in Cloudflare R2</p>
+                        <p className="text-[10px] text-muted mt-0.5">Stored in Google Drive</p>
                       </div>
                     )}
                   </label>
@@ -848,7 +848,7 @@ export default function DocumentsCenterPage() {
                   disabled={validatingLink || uploading}
                   className="flex-1 h-14 btn-primary text-xs uppercase tracking-widest rounded-2xl cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
-                  {uploading ? "Uploading to R2..." : "Add Document"}
+                  {uploading ? "Uploading to Drive..." : "Add Document"}
                 </button>
               </div>
             </form>
@@ -879,7 +879,7 @@ export default function DocumentsCenterPage() {
                     uploadMode === "file" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
                   )}
                 >
-                  <LuCloudUpload size={15} /> Upload File (R2)
+                  <LuCloudUpload size={15} /> Upload File
                 </button>
                 <button
                   type="button"
@@ -889,7 +889,7 @@ export default function DocumentsCenterPage() {
                     uploadMode === "link" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
                   )}
                 >
-                  <LuLink size={15} /> Drive / URL
+                  <LuLink size={15} /> External Link
                 </button>
               </div>
 
@@ -954,7 +954,7 @@ export default function DocumentsCenterPage() {
                       </div>
                     ) : selectedDoc.storagePath ? (
                       <div className="text-center">
-                        <p className="text-xs font-bold text-foreground truncate max-w-[280px]">File saved in Cloudflare R2</p>
+                        <p className="text-xs font-bold text-foreground truncate max-w-[280px]">File saved in Google Drive</p>
                         <p className="text-[10px] text-muted mt-0.5">Click to choose a replacement file</p>
                       </div>
                     ) : (
@@ -1013,7 +1013,7 @@ export default function DocumentsCenterPage() {
                   disabled={validatingLink || uploading}
                   className="flex-1 h-14 btn-primary text-xs uppercase tracking-widest rounded-2xl cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
-                  {uploading ? "Saving to R2..." : "Save Changes"}
+                  {uploading ? "Saving to Drive..." : "Save Changes"}
                 </button>
               </div>
             </form>

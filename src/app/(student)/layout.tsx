@@ -17,13 +17,34 @@ import { LuConstruction } from "react-icons/lu";
 
 const STUDENT_PORTAL_DISABLED = false;
 
+const SESSION_CACHE_KEY = "placely_student_session_hint";
+const SESSION_CACHE_TTL_MS = 5 * 60_000;
+
+function readCachedStudentId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { studentId?: string; expiresAt?: number };
+    if (
+      typeof parsed?.studentId === "string" &&
+      isValidUuid(parsed.studentId) &&
+      typeof parsed?.expiresAt === "number" &&
+      parsed.expiresAt > Date.now()
+    ) {
+      return parsed.studentId;
+    }
+  } catch {}
+  return null;
+}
+
 export default function StudentLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [verifiedStudentId, setVerifiedStudentId] = useState<string | null>(null);
+  const [verifiedStudentId, setVerifiedStudentId] = useState<string | null>(() => readCachedStudentId());
   const [requiresPolicyConsent, setRequiresPolicyConsent] = useState(false);
   const [acknowledgingConsent, setAcknowledgingConsent] = useState(false);
 
@@ -48,6 +69,7 @@ export default function StudentLayout({
         }
 
         if (!res.ok) {
+          sessionStorage.removeItem(SESSION_CACHE_KEY);
           setLoggedStudentId("");
           if (active) router.push("/");
           return;
@@ -60,11 +82,18 @@ export default function StudentLayout({
           !profile.studentId ||
           !isValidUuid(profile.studentId)
         ) {
+          sessionStorage.removeItem(SESSION_CACHE_KEY);
           setLoggedStudentId("");
           if (active) router.push("/");
           return;
         }
 
+        try {
+          sessionStorage.setItem(
+            SESSION_CACHE_KEY,
+            JSON.stringify({ studentId: profile.studentId, expiresAt: Date.now() + SESSION_CACHE_TTL_MS })
+          );
+        } catch {}
         setLoggedStudentId(profile.studentId);
         if (active) setVerifiedStudentId(profile.studentId);
         void db
@@ -82,6 +111,9 @@ export default function StudentLayout({
 
     void verifyStudentSession();
     const unsubscribe = subscribeToAuthStateChanges(() => {
+      try {
+        sessionStorage.removeItem(SESSION_CACHE_KEY);
+      } catch {}
       setLoggedStudentId("");
       if (active) router.push("/");
     });

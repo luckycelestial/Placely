@@ -20,10 +20,8 @@ export async function getInfrastructureMetrics() {
       estimatedStorageMb,
       usagePercent: Number(((estimatedStorageMb / 500) * 100).toFixed(2)),
     },
-    cloudflareR2: {
-      maxStorageGb: 10,
-      maxClassAOperationsPerMonth: 1000000,
-      maxClassBOperationsPerMonth: 10000000,
+    googleDrive: {
+      maxStorageGb: 15,
       costUsd: 0.0,
     },
     cloudflareWorkers: {
@@ -48,7 +46,7 @@ export async function getInfrastructureMetrics() {
     runtime: getOperationalMetricsSnapshot(),
     quotas,
     costOptimizationRecommendations: [
-      "Store all binary files (resumes, avatars) exclusively in Cloudflare R2 rather than DB bytea.",
+      "Store all binary files (resumes, avatars, documents) exclusively in Google Drive rather than DB bytea.",
       "Background job records are auto-pruned after 7 days to preserve Supabase 500MB free quota.",
       "Use direct Supabase connection pooling (port 6543) in serverless environments to minimize connection overhead.",
       "Evaluate Neon serverless PostgreSQL when autoscaling to zero or branching is needed.",

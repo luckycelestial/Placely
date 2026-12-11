@@ -101,10 +101,8 @@ export interface FreeTierQuotas {
     estimatedStorageMb: number;
     usagePercent: number;
   };
-  cloudflareR2: {
+  googleDrive: {
     maxStorageGb: number;
-    maxClassAOperationsPerMonth: number;
-    maxClassBOperationsPerMonth: number;
     costUsd: number;
   };
   cloudflareWorkers: {

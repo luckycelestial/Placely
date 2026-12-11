@@ -75,6 +75,10 @@ export async function signOutSession() {
   if (typeof window !== "undefined") {
     localStorage.removeItem("placely-auth-token");
     localStorage.removeItem("active_student_id");
+    try {
+      sessionStorage.removeItem("placely_student_session_hint");
+      sessionStorage.removeItem("placely_admin_session_hint");
+    } catch {}
     await fetch("/api/auth/session", {
       method: "DELETE",
       credentials: "same-origin",
