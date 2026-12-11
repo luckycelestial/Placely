@@ -64,6 +64,7 @@ export async function proxy(request: NextRequest) {
     ...(process.env.NODE_ENV !== "production" ? ["http://127.0.0.1:54321", "ws://127.0.0.1:*"] : []),
     "https://challenges.cloudflare.com",
     "https://www.googleapis.com",
+    "https://api.github.com",
   ].join(" ");
 
   response.headers.set(
