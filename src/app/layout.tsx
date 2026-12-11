@@ -1,21 +1,16 @@
 import type { Metadata } from "next";
-import { Inter, Bricolage_Grotesque, Signika, Arya, Rubik, IBM_Plex_Sans } from "next/font/google";
+import { Inter, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const bricolage = Bricolage_Grotesque({ 
-  subsets: ["latin"], 
-  variable: "--font-bricolage",
-  display: 'swap',
-});
-
-const signika = Signika({ subsets: ["latin"], variable: "--font-signika" });
-const arya = Arya({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-arya" });
-const rubik = Rubik({ subsets: ["latin"], variable: "--font-rubik" });
-const ibmPlex = IBM_Plex_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-ibm-plex"
+  variable: "--font-inter",
+  display: "swap",
+});
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -32,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${bricolage.variable} ${signika.variable} ${arya.variable} ${rubik.variable} ${ibmPlex.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${bricolage.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased" suppressHydrationWarning>
         <ThemeSync />
         {children}
