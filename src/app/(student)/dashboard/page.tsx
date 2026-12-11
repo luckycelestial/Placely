@@ -151,12 +151,6 @@ export default function DashboardPage() {
           </div>
           
           <div className="flex items-center gap-3">
-            <Link href="/notifications" className="h-12 w-12 rounded-2xl bg-surface border border-border-subtle flex items-center justify-center text-muted relative cursor-pointer hover:bg-background transition-colors group">
-              <LuBell size={20} />
-              {stats.tasksCount > 0 && (
-                <div className="absolute top-3 right-3 h-2.5 w-2.5 rounded-full bg-primary border-2 border-surface animate-bounce" />
-              )}
-            </Link>
             <Link href="/progress" className="btn-primary py-3 px-6 text-sm">
               View Roadmap
               <LuArrowRight size={18} />
