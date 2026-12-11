@@ -122,7 +122,7 @@ export function ProfessionalLinksCard({
                 value={githubUrl.replace(/^(https?:\/\/)?(www\.)?github\.com\//, "")}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setGithubUrl(val ? `github.com/${val.replace(/^(https?:\/\/)?(www\.)?github\.com\//, "")}` : "");
+                  setGithubUrl(val ? `https://github.com/${val.replace(/^(https?:\/\/)?(www\.)?github\.com\//, "")}` : "");
                 }}
                 placeholder="username"
                 className="w-full bg-background border border-border-subtle rounded-2xl py-3 pl-[90px] pr-4 text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
@@ -144,7 +144,7 @@ export function ProfessionalLinksCard({
                 value={linkedinUrl.replace(/^(https?:\/\/)?(www\.)?linkedin\.com\/in\//, "")}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setLinkedinUrl(val ? `linkedin.com/in/${val.replace(/^(https?:\/\/)?(www\.)?linkedin\.com\/in\//, "")}` : "");
+                  setLinkedinUrl(val ? `https://linkedin.com/in/${val.replace(/^(https?:\/\/)?(www\.)?linkedin\.com\/in\//, "")}` : "");
                 }}
                 placeholder="username"
                 className="w-full bg-background border border-border-subtle rounded-2xl py-3 pl-[116px] pr-4 text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
@@ -166,7 +166,7 @@ export function ProfessionalLinksCard({
                 value={leetcodeUrl.replace(/^(https?:\/\/)?(www\.)?leetcode\.com\//, "")}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setLeetcodeUrl(val ? `leetcode.com/${val.replace(/^(https?:\/\/)?(www\.)?leetcode\.com\//, "")}` : "");
+                  setLeetcodeUrl(val ? `https://leetcode.com/${val.replace(/^(https?:\/\/)?(www\.)?leetcode\.com\//, "")}` : "");
                 }}
                 placeholder="username"
                 className="w-full bg-background border border-border-subtle rounded-2xl py-3 pl-[100px] pr-4 text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"

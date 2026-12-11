@@ -210,12 +210,13 @@ function sanitizeProfileUrl(val: unknown): string | null {
   const trimmed = val.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith('/')) return trimmed;
+  const normalized = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(normalized);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new AppError('URL must use http or https protocol.', 400, 'VALIDATION_ERROR');
     }
-    return trimmed;
+    return normalized;
   } catch (err) {
     if (err instanceof AppError) throw err;
     throw new AppError('Invalid URL format.', 400, 'VALIDATION_ERROR');
