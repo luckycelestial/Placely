@@ -113,16 +113,34 @@ function StudentsPageContent() {
     }));
   }, [isCompleted]);
 
+  const fetchAllStudents = useCallback(async () => {
+    const pageSize = 200;
+    let page = 1;
+    let all: any[] = [];
+
+    while (true) {
+      const { data, total } = await db.getStudents({
+        page,
+        pageSize,
+        dept: deptFilter,
+        status: statusFilter,
+        ...advancedFilters,
+      });
+      const batch = Array.isArray(data) ? data : [];
+      all = all.concat(batch);
+      if (batch.length < pageSize || (typeof total === "number" && all.length >= total)) {
+        break;
+      }
+      page += 1;
+    }
+
+    return all;
+  }, [deptFilter, statusFilter, advancedFilters]);
+
   const loadStudents = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await db.getStudents({
-        page: 1,
-        pageSize: 10000,
-        dept: deptFilter,
-        status: statusFilter,
-        ...advancedFilters
-      });
+      const data = await fetchAllStudents();
       setStudents(data);
       setVisibleCount(25);
     } catch (error) {
@@ -130,19 +148,13 @@ function StudentsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [deptFilter, statusFilter, advancedFilters]);
+  }, [fetchAllStudents]);
 
   useEffect(() => {
     let ignore = false;
     async function init() {
       try {
-        const { data } = await db.getStudents({
-          page: 1,
-          pageSize: 10000,
-          dept: deptFilter,
-          status: statusFilter,
-          ...advancedFilters
-        });
+        const data = await fetchAllStudents();
         if (!ignore) {
           setStudents(data);
           setVisibleCount(25);
@@ -159,7 +171,7 @@ function StudentsPageContent() {
     return () => {
       ignore = true;
     };
-  }, [deptFilter, statusFilter, advancedFilters]);
+  }, [fetchAllStudents]);
 
   // Sorting
   const [sortField, setSortField] = useState<SortField | null>(null);
@@ -220,13 +232,7 @@ function StudentsPageContent() {
   // Exports
   const fetchAllForExport = async () => {
     try {
-      const { data } = await db.getStudents({
-        page: 1,
-        pageSize: 10000,
-        dept: deptFilter,
-        status: statusFilter,
-        ...advancedFilters
-      });
+      const data = await fetchAllStudents();
       return (data as any[]).filter((student: any) => 
         student.name.toLowerCase().includes(search.toLowerCase()) || 
         student.regNo.toLowerCase().includes(search.toLowerCase())

@@ -105,7 +105,7 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
         department: String(s.department || s.dept || 'General'),
         year: isNaN(dbYear) || dbYear === 0 ? referenceYear + 3 : dbYear,
         section: s.section ? String(s.section) : null,
-        placementStatus: 'unplaced',
+        placementStatus: 'not_placed',
         collegeEmail: s.email || s.college_email || null,
         personalEmail: s.personal_email || s.personalEmail || null,
         phone: s.phone ? String(s.phone) : null,

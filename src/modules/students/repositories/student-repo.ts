@@ -81,7 +81,7 @@ export async function upsertSheetStudents(
           year: Number(year) || 2027,
           section: section || 'A',
           cgpa: cgpa !== undefined && cgpa !== null ? Number(cgpa) : undefined,
-          placementStatus: 'unplaced',
+          placementStatus: 'not_placed',
         };
 
         const student = await tx.student.upsert({
@@ -122,7 +122,7 @@ export async function createStudentAtomic(studentData: CreateStudentInput) {
         registerNumber: studentData.regNo,
         department: studentData.dept,
         year: gradYear,
-        placementStatus: 'unplaced',
+        placementStatus: 'not_placed',
         collegeEmail: studentData.email || null,
         personalEmail: studentData.personalEmail || studentData.personal_email || null,
       },

@@ -99,7 +99,7 @@ export async function provisionSeceStudentAccount(params: {
             department: parsed.department,
             year: parsed.graduationYear,
             collegeEmail: parsed.email,
-            placementStatus: "unplaced",
+            placementStatus: "not_placed",
           },
           select: { id: true, userId: true },
         });
