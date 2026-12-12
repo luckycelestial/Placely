@@ -287,8 +287,12 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
   updateStudentDocumentEntry: z.tuple([
     z
       .object({
-        docId: uuidStr.optional(),
-        id: uuidStr.optional(),
+        docId: z
+          .union([uuidStr, z.string().trim().regex(/^req-[a-zA-Z0-9_-]{1,120}$/)])
+          .optional(),
+        id: z
+          .union([uuidStr, z.string().trim().regex(/^req-[a-zA-Z0-9_-]{1,120}$/)])
+          .optional(),
         title: boundedStr(200).optional(),
         url: optionalSafeUrl,
       })
@@ -411,7 +415,14 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
   getAdminDocumentsOverview: noArgsSchema,
   adminDeleteDocumentGroup: z.tuple([nonEmptyStr.max(200)]),
   adminBroadcastDocumentRequest: z.tuple([z.record(z.string(), z.unknown())]),
-  adminUpdateDocumentRequest: z.tuple([nonEmptyStr.max(200), z.record(z.string(), z.unknown())]),
+  adminUpdateDocumentRequest: z.tuple([
+    z
+      .object({
+        noticeId: nonEmptyStr.max(200),
+        input: z.record(z.string(), z.unknown()),
+      })
+      .strict(),
+  ]),
   generateDriveEligibilityShortlist: z.tuple([uuidStr]),
   autoShortlistDriveApplicants: z.tuple([uuidStr]),
   scanAndQueueDeadlineReminders: noArgsSchema,

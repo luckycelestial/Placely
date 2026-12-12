@@ -1,6 +1,6 @@
 "use client";
 
-import { LuX, LuBriefcase, LuAward, LuTrendingUp } from "react-icons/lu";
+import { LuX, LuBriefcase, LuAward, LuTrendingUp, LuUser } from "react-icons/lu";
 import { cn } from "@/shared/utils/cn";
 import { CompanyLogo } from "@/shared/components/ui/CompanyLogo";
 import { Sk } from "@/shared/components/ui/skeleton";
@@ -107,13 +107,41 @@ export function StudentDetailModal({
           </div>
 
           <div className="space-y-8">
+            {/* Personal & Contact */}
+            <section>
+              <h4 className="text-xs font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
+                <LuUser size={14} />
+                Personal &amp; Contact
+              </h4>
+              <div className="grid grid-cols-2 gap-y-4 gap-x-4">
+                <div>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Roll Number</p>
+                  <p className="text-sm font-black">{student.rollNo || "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Gender / DOB</p>
+                  <p className="text-sm font-black">
+                    {student.gender || "—"}{student.dob ? ` • ${student.dob}` : ""}
+                  </p>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">College Email</p>
+                  <p className="text-sm font-bold break-all">{student.email || "—"}</p>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Personal Email</p>
+                  <p className="text-sm font-bold break-all">{student.personal_email || "—"}</p>
+                </div>
+              </div>
+            </section>
+
             {/* Academic Profile */}
             <section>
               <h4 className="text-xs font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
                 <LuBriefcase size={14} />
-                Academic Profile
+                Academic &amp; Placement Profile
               </h4>
-              <div className="grid grid-cols-2 gap-y-4">
+              <div className="grid grid-cols-2 gap-y-4 gap-x-4">
                 <div>
                   <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Department &amp; Section</p>
                   <p className="text-sm font-black">{student.dept} {student.section ? `- Sec ${student.section}` : ''}</p>
@@ -123,10 +151,45 @@ export function StudentDetailModal({
                   <p className="text-sm font-black">{student.year}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Status</p>
-                  <p className="text-sm font-black">{student.status}</p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">10th / 12th / Diploma</p>
+                  <p className="text-sm font-black">
+                    {student.tenth_score ?? "—"}% / {student.twelfth_score ?? "—"}%
+                    {student.diploma_score != null ? ` / ${student.diploma_score}%` : ""}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Arrears &amp; Backlogs</p>
+                  <p className="text-sm font-black">
+                    Active: {student.active_arrears ?? 0} • History: {student.history_of_arrears ? "Yes" : "No"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Placement Status</p>
+                  <p className="text-sm font-black">
+                    {student.status}
+                    {student.company ? ` • ${student.company}` : ""}
+                    {student.package_ctc ? ` (${student.package_ctc} LPA)` : ""}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Eligibility &amp; Verification</p>
+                  <p className="text-sm font-black">
+                    {student.eligible ? "Eligible" : `Ineligible (${student.reason || "Gap"})`} • {student.verification || "pending"}
+                  </p>
                 </div>
               </div>
+              {student.semester_cgpa && Object.keys(student.semester_cgpa).length > 0 && (
+                <div className="mt-4 pt-4 border-t border-border-subtle">
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-2">Semester-wise GPA</p>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(student.semester_cgpa).map(([sem, gpa]) => (
+                      <span key={sem} className="px-2.5 py-1 rounded-lg bg-background border border-border-subtle text-xs font-bold">
+                        {sem.toUpperCase()}: {gpa}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Specializations */}

@@ -4,6 +4,7 @@ export interface ParsedSeceStudentEmail {
   joiningYear: number;
   graduationYear: number;
   department: string;
+  isLateralEntry: boolean;
 }
 
 const DEPT_ALIAS_MAP: Record<string, string> = {
@@ -11,7 +12,10 @@ const DEPT_ALIAS_MAP: Record<string, string> = {
   aiml: "AI&ML",
 };
 
-const SECE_STUDENT_EMAIL_RE = /^([a-z][a-z0-9._-]*?)(20\d{2})([a-z]{2,4})@sece\.ac\.in$/i;
+// Supports:
+// - Regular: name[.initial]202x<2-4 letter dept>@sece.ac.in (e.g. 2023cse, 2024aids, 2023it)
+// - Lateral entry: name[.initial]202xl<2-4 letter dept>@sece.ac.in (e.g. 2024lcse, 2024laids, 2024lit)
+const SECE_STUDENT_EMAIL_RE = /^([a-z][a-z0-9._-]*?)(20\d{2})(l?)([a-z]{2,4})@sece\.ac\.in$/i;
 
 function formatNameParts(rawLocalName: string): string {
   return rawLocalName
@@ -31,6 +35,8 @@ function normalizeDepartmentCode(rawDept: string): string {
  * Parses institutional student emails of the form:
  * - `name.initial202xdept@sece.ac.in` (e.g. `pavithran.r2023cse@sece.ac.in`)
  * - `name202xdept@sece.ac.in` (no initial, e.g. `arjun2024aids@sece.ac.in`)
+ * - Lateral entry: `name.initial202xldept@sece.ac.in` (e.g. `karthik.s2024lcse@sece.ac.in`,
+ *   joining in 2nd year -> graduationYear = joiningYear + 3)
  * Supports 2-4 letter department codes (`it`, `cse`, `ece`, `aids`, `aiml`, `mech`, `csbs`, etc.).
  * Returns `null` if the email does not match the student pattern.
  */
@@ -39,16 +45,20 @@ export function parseSeceStudentEmail(email: string): ParsedSeceStudentEmail | n
   const match = normalized.match(SECE_STUDENT_EMAIL_RE);
   if (!match) return null;
 
-  const [, rawName, yearStr, rawDept] = match;
+  const [, rawName, yearStr, lateralPrefix, rawDept] = match;
   const name = formatNameParts(rawName);
   if (!name) return null;
 
   const joiningYear = Number.parseInt(yearStr, 10);
+  const isLateralEntry = lateralPrefix.toLowerCase() === "l";
+  const graduationYear = isLateralEntry ? joiningYear + 3 : joiningYear + 4;
+
   return {
     email: normalized,
     name,
     joiningYear,
-    graduationYear: joiningYear + 4,
+    graduationYear,
     department: normalizeDepartmentCode(rawDept),
+    isLateralEntry,
   };
 }

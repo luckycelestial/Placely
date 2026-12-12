@@ -116,7 +116,11 @@ export function StudentTable({
               </tr>
             ) : (
               visibleStudents.map((student) => (
-                <tr key={student.id} className="group hover:bg-primary/[0.02] transition-colors">
+                <tr
+                  key={student.id}
+                  onClick={() => onViewStudent(student)}
+                  className="group hover:bg-primary/[0.02] transition-colors cursor-pointer"
+                >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-black text-xs shrink-0">
@@ -197,7 +201,7 @@ export function StudentTable({
                       </div>
                     )}
                   </td>
-                  <td className="px-6 py-4 text-right">
+                  <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-2 relative">
                       <div className="relative">
                         <button 

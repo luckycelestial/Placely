@@ -16,6 +16,7 @@ test("parseSeceStudentEmail parses name.initial + 3-letter dept", () => {
     joiningYear: 2023,
     graduationYear: 2027,
     department: "CSE",
+    isLateralEntry: false,
   });
 });
 
@@ -26,6 +27,7 @@ test("parseSeceStudentEmail parses email without initial + 4-letter dept", () =>
     joiningYear: 2024,
     graduationYear: 2028,
     department: "AI&DS",
+    isLateralEntry: false,
   });
 
   assert.deepEqual(parseSeceStudentEmail("priya.k2022mech@sece.ac.in"), {
@@ -34,6 +36,36 @@ test("parseSeceStudentEmail parses email without initial + 4-letter dept", () =>
     joiningYear: 2022,
     graduationYear: 2026,
     department: "MECH",
+    isLateralEntry: false,
+  });
+});
+
+test("parseSeceStudentEmail parses lateral entry 'l' prefix emails (+3 graduation year)", () => {
+  assert.deepEqual(parseSeceStudentEmail("karthik.s2024lcse@sece.ac.in"), {
+    email: "karthik.s2024lcse@sece.ac.in",
+    name: "Karthik S",
+    joiningYear: 2024,
+    graduationYear: 2027,
+    department: "CSE",
+    isLateralEntry: true,
+  });
+
+  assert.deepEqual(parseSeceStudentEmail("divya2024laids@sece.ac.in"), {
+    email: "divya2024laids@sece.ac.in",
+    name: "Divya",
+    joiningYear: 2024,
+    graduationYear: 2027,
+    department: "AI&DS",
+    isLateralEntry: true,
+  });
+
+  assert.deepEqual(parseSeceStudentEmail("rahul.m2024lit@sece.ac.in"), {
+    email: "rahul.m2024lit@sece.ac.in",
+    name: "Rahul M",
+    joiningYear: 2024,
+    graduationYear: 2027,
+    department: "IT",
+    isLateralEntry: true,
   });
 });
 

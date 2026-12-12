@@ -52,6 +52,7 @@ interface Document {
   format: "link" | "file";
   reference: string;
   storagePath?: string;
+  originalFilename?: string;
   timestamp: string;
   status: "Completed" | "Pending" | "Rejected" | "Not Provided";
   isRequired: boolean;
@@ -83,7 +84,6 @@ export default function DocumentsCenterPage() {
   const [title, setTitle] = useState("");
   const [type, setType] = useState("Resume");
   const [, setFormat] = useState<"link" | "file">("file");
-  const [uploadMode, setUploadMode] = useState<"file" | "link">("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [reference, setReference] = useState("");
@@ -96,7 +96,6 @@ export default function DocumentsCenterPage() {
     setTitle("");
     setType("Resume");
     setFormat("file");
-    setUploadMode("file");
     setSelectedFile(null);
     setUploading(false);
     setReference("");
@@ -187,6 +186,7 @@ export default function DocumentsCenterPage() {
           format: doc.storage_path ? ('file' as const) : ('link' as const),
           reference: doc.url || 'Not Provided',
           storagePath: doc.storage_path || '',
+          originalFilename: doc.original_filename || undefined,
           timestamp: 'Just now',
           status: (doc.verification_status === "Verified" || doc.verification_status === "Completed") ? ("Completed" as const) : (doc.verification_status as any),
           isRequired: doc.is_required
@@ -201,6 +201,7 @@ export default function DocumentsCenterPage() {
             format: doc.storage_path ? ('file' as const) : ('link' as const),
             reference: doc.url || 'Not Provided',
             storagePath: doc.storage_path || '',
+            originalFilename: doc.original_filename || undefined,
             timestamp: doc.updated_at ? new Date(doc.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'N/A',
             status: (doc.verification_status === "Verified" || doc.verification_status === "Completed") ? ("Completed" as const) : (doc.verification_status as any),
             isRequired: doc.is_required
@@ -289,7 +290,6 @@ export default function DocumentsCenterPage() {
     setFormat(doc.format);
     setReference(doc.reference === 'Not Provided' ? '' : doc.reference);
     setIsRequired(doc.isRequired);
-    setUploadMode(doc.storagePath ? 'file' : 'link');
     setSelectedFile(null);
     setIsEditModalOpen(true);
   };
@@ -307,37 +307,30 @@ export default function DocumentsCenterPage() {
     let finalStoragePath = "";
 
     let uploadedMeta: UploadedFileResponse | null = null;
-    if (uploadMode === "file") {
-      if (!selectedFile) {
-        toast.error("Please select a file to upload.");
-        return;
-      }
-      if (selectedFile.size > 5 * 1024 * 1024) {
-        toast.error("File exceeds 5MB limit. Please select a smaller file.");
-        return;
-      }
+    if (!selectedFile) {
+      toast.error("Please select a file to upload.");
+      return;
+    }
+    if (selectedFile.size > 5 * 1024 * 1024) {
+      toast.error("File exceeds 5MB limit. Please select a smaller file.");
+      return;
+    }
 
-      setUploading(true);
-      try {
-        const uploadData = await uploadFile(
-          selectedFile,
-          type === "Resume" ? "resume" : "document",
-          type
-        );
-        uploadedMeta = uploadData;
-        finalUrl = uploadData.url;
-        finalStoragePath = uploadData.key;
-      } catch (err: any) {
-        console.error("Upload error:", err);
-        toast.error(err.message || "Failed to upload file.");
-        setUploading(false);
-        return;
-      }
-    } else {
-      if (!finalUrl.includes('drive.google.com') && !finalUrl.includes('docs.google.com')) {
-        toast.error('Must be a Google Drive or Google Docs link.');
-        return;
-      }
+    setUploading(true);
+    try {
+      const uploadData = await uploadFile(
+        selectedFile,
+        type === "Resume" ? "resume" : "document",
+        type
+      );
+      uploadedMeta = uploadData;
+      finalUrl = uploadData.url;
+      finalStoragePath = uploadData.key;
+    } catch (err: any) {
+      console.error("Upload error:", err);
+      toast.error(err.message || "Failed to upload file.");
+      setUploading(false);
+      return;
     }
 
     try {
@@ -358,7 +351,7 @@ export default function DocumentsCenterPage() {
         isRequired,
       });
 
-      toast.success(uploadMode === "file" ? "File uploaded successfully!" : "Document link added successfully.");
+      toast.success("File uploaded successfully!");
       await fetchDocs(); // Reload from DB
       setIsAddModalOpen(false);
       clearForm();
@@ -375,48 +368,36 @@ export default function DocumentsCenterPage() {
     e.preventDefault();
     if (!selectedDoc || !title.trim() || validatingLink || uploading) return;
 
-    let finalUrl = selectedDoc.reference;
+    let finalUrl = selectedDoc.reference === "Not Provided" ? "" : selectedDoc.reference;
     let finalStoragePath = selectedDoc.storagePath || "";
 
     let uploadedMeta: UploadedFileResponse | null = null;
-    if (uploadMode === "file") {
-      if (selectedFile) {
-        if (selectedFile.size > 5 * 1024 * 1024) {
-          toast.error("File exceeds 5MB limit. Please select a smaller file.");
-          return;
-        }
-
-        setUploading(true);
-        try {
-          const uploadData = await uploadFile(
-            selectedFile,
-            type === "Resume" ? "resume" : "document",
-            type,
-            selectedDoc.storagePath || undefined
-          );
-          uploadedMeta = uploadData;
-          finalUrl = uploadData.url;
-          finalStoragePath = uploadData.key;
-        } catch (err: any) {
-          console.error("Upload error:", err);
-          toast.error(err.message || "Failed to upload file.");
-          setUploading(false);
-          return;
-        }
-      }
-    } else {
-      const cleanUrl = reference.trim();
-      if (!cleanUrl) {
-        toast.error("Please provide a link.");
-        return;
-      }
-      if (!cleanUrl.includes('drive.google.com') && !cleanUrl.includes('docs.google.com')) {
-        toast.error('Must be a Google Drive or Google Docs link.');
+    if (selectedFile) {
+      if (selectedFile.size > 5 * 1024 * 1024) {
+        toast.error("File exceeds 5MB limit. Please select a smaller file.");
         return;
       }
 
-      finalUrl = cleanUrl;
-      finalStoragePath = "";
+      setUploading(true);
+      try {
+        const uploadData = await uploadFile(
+          selectedFile,
+          type === "Resume" ? "resume" : "document",
+          type,
+          selectedDoc.storagePath || undefined
+        );
+        uploadedMeta = uploadData;
+        finalUrl = uploadData.url;
+        finalStoragePath = uploadData.key;
+      } catch (err: any) {
+        console.error("Upload error:", err);
+        toast.error(err.message || "Failed to upload file.");
+        setUploading(false);
+        return;
+      }
+    } else if (!selectedDoc.storagePath && !finalUrl) {
+      toast.error("Please select a file to upload.");
+      return;
     }
 
     const isVirtual = selectedDoc.id.toString().startsWith('req-');
@@ -523,7 +504,7 @@ export default function DocumentsCenterPage() {
           </div>
           
           {/* Progress Card */}
-          <div className="bg-surface border border-border-subtle p-6 rounded-3xl flex items-center gap-6 shadow-xl shadow-black/5 min-w-[320px]">
+          <div className="bg-surface border border-border-subtle p-5 sm:p-6 rounded-3xl flex items-center gap-5 sm:gap-6 shadow-xl shadow-black/5 w-full sm:w-auto sm:min-w-[320px]">
             <div className="relative h-16 w-16 flex items-center justify-center shrink-0">
                <svg className="h-full w-full -rotate-90">
                  <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="6" className="text-primary/10" />
@@ -624,7 +605,14 @@ export default function DocumentsCenterPage() {
                     {doc.title}
                   </h4>
                   <div className="flex items-center gap-2 mt-1">
-                    <p className="font-sans text-sm font-semibold text-muted/60 truncate">{doc.reference}</p>
+                    <p className="font-sans text-sm font-semibold text-muted/60 truncate">
+                      {doc.reference === "Not Provided"
+                        ? "Not Provided"
+                        : doc.originalFilename ||
+                          (doc.reference.startsWith("/api/upload") || doc.storagePath
+                            ? "Uploaded file (click to preview)"
+                            : doc.reference)}
+                    </p>
                     {doc.reference !== "Not Provided" && <LuExternalLink size={12} className="text-muted/40" />}
                   </div>
 
@@ -699,7 +687,7 @@ export default function DocumentsCenterPage() {
       {/* ADD DOCUMENT MODAL */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-background border border-border-subtle p-8 rounded-[32px] w-full max-w-md shadow-2xl relative animate-in zoom-in-95 duration-200">
+          <div className="bg-background border border-border-subtle p-6 sm:p-8 rounded-[32px] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl relative animate-in zoom-in-95 duration-200">
             <button 
               onClick={() => setIsAddModalOpen(false)}
               className="absolute top-6 right-6 text-muted hover:text-foreground cursor-pointer"
@@ -709,30 +697,6 @@ export default function DocumentsCenterPage() {
             <h3 className="font-display text-2xl font-black tracking-tight mb-6">Add New Document</h3>
             
             <form onSubmit={handleAddSubmit} className="space-y-6">
-              {/* Method Toggle: File Upload vs External Link */}
-              <div className="flex bg-surface p-1 rounded-2xl border border-border-subtle">
-                <button
-                  type="button"
-                  onClick={() => setUploadMode("file")}
-                  className={cn(
-                    "flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer",
-                    uploadMode === "file" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
-                  )}
-                >
-                  <LuCloudUpload size={15} /> Upload File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUploadMode("link")}
-                  className={cn(
-                    "flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer",
-                    uploadMode === "link" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
-                  )}
-                >
-                  <LuLink size={15} /> External Link
-                </button>
-              </div>
-
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted">Document Title</label>
                 <input 
@@ -760,19 +724,18 @@ export default function DocumentsCenterPage() {
                 </select>
               </div>
 
-              {uploadMode === "file" ? (
-                <div className="space-y-1.5">
-                  <div className="flex justify-between items-center">
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-center">
                     <label className="text-[10px] font-black uppercase tracking-widest text-muted">Select File</label>
                     <span className="text-[9px] font-bold text-muted bg-surface px-2 py-0.5 rounded-full border border-border-subtle">
-                      Max 5MB • PDF, DOCX, Images
+                      {type === "Resume" ? "Max 5MB • PDF only" : "Max 5MB • PDF, DOCX, Images"}
                     </span>
                   </div>
                   <label className="flex flex-col items-center justify-center border-2 border-dashed border-border-subtle hover:border-primary/50 rounded-2xl p-6 bg-surface cursor-pointer transition-all group">
                     <input 
                       type="file" 
                       className="hidden" 
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                      accept={type === "Resume" ? ".pdf" : ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) {
@@ -800,40 +763,6 @@ export default function DocumentsCenterPage() {
                     )}
                   </label>
                 </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted">Google Drive Link</label>
-                  {validatingLink ? (
-                    <div className="w-full h-14 bg-surface border border-border-subtle rounded-2xl px-5 flex items-center justify-center gap-3">
-                      <span className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                      <span className="text-xs font-semibold text-muted">Validating share status...</span>
-                    </div>
-                  ) : (
-                    <input 
-                      type="text" 
-                      value={reference} 
-                      onChange={(e) => setReference(e.target.value)}
-                      placeholder="e.g. https://drive.google.com/file/d/.../view"
-                      required
-                      className="w-full h-14 bg-surface border border-border-subtle rounded-2xl px-5 text-sm font-semibold focus:border-primary focus:ring-1 focus:ring-primary transition-all text-foreground outline-none"
-                    />
-                  )}
-                  <p className="text-[10px] text-muted-foreground/60 font-medium">Link must be shared as &quot;Anyone with the link can view&quot;.</p>
-                </div>
-              )}
-
-              <div className="flex items-center gap-3">
-                <input 
-                  type="checkbox" 
-                  id="isRequiredAdd"
-                  checked={isRequired}
-                  onChange={(e) => setIsRequired(e.target.checked)}
-                  className="h-5 w-5 rounded border-border-subtle text-primary focus:ring-primary cursor-pointer accent-primary"
-                />
-                <label htmlFor="isRequiredAdd" className="text-xs font-bold text-muted cursor-pointer selection:bg-transparent select-none">
-                  Mark as placement-critical required document
-                </label>
-              </div>
 
               <div className="flex gap-4 pt-4 border-t border-border-subtle/50">
                 <button 
@@ -859,7 +788,7 @@ export default function DocumentsCenterPage() {
       {/* EDIT DOCUMENT MODAL */}
       {isEditModalOpen && selectedDoc && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-background border border-border-subtle p-8 rounded-[32px] w-full max-w-md shadow-2xl relative animate-in zoom-in-95 duration-200">
+          <div className="bg-background border border-border-subtle p-6 sm:p-8 rounded-[32px] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl relative animate-in zoom-in-95 duration-200">
             <button 
               onClick={() => setIsEditModalOpen(false)}
               className="absolute top-6 right-6 text-muted hover:text-foreground cursor-pointer"
@@ -869,30 +798,6 @@ export default function DocumentsCenterPage() {
             <h3 className="font-display text-2xl font-black tracking-tight mb-6">Edit Document Details</h3>
             
             <form onSubmit={handleEditSubmit} className="space-y-6">
-              {/* Method Toggle */}
-              <div className="flex bg-surface p-1 rounded-2xl border border-border-subtle">
-                <button
-                  type="button"
-                  onClick={() => setUploadMode("file")}
-                  className={cn(
-                    "flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer",
-                    uploadMode === "file" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
-                  )}
-                >
-                  <LuCloudUpload size={15} /> Upload File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUploadMode("link")}
-                  className={cn(
-                    "flex-1 py-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer",
-                    uploadMode === "link" ? "bg-primary text-white shadow-sm" : "text-muted hover:text-foreground"
-                  )}
-                >
-                  <LuLink size={15} /> External Link
-                </button>
-              </div>
-
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted">Document Title</label>
                 <input 
@@ -920,19 +825,18 @@ export default function DocumentsCenterPage() {
                 </select>
               </div>
 
-              {uploadMode === "file" ? (
-                <div className="space-y-1.5">
-                  <div className="flex justify-between items-center">
+              <div className="space-y-1.5">
+                <div className="flex justify-between items-center">
                     <label className="text-[10px] font-black uppercase tracking-widest text-muted">Replace File</label>
                     <span className="text-[9px] font-bold text-muted bg-surface px-2 py-0.5 rounded-full border border-border-subtle">
-                      Max 5MB • PDF, DOCX, Images
+                      {type === "Resume" ? "Max 5MB • PDF only" : "Max 5MB • PDF, DOCX, Images"}
                     </span>
                   </div>
                   <label className="flex flex-col items-center justify-center border-2 border-dashed border-border-subtle hover:border-primary/50 rounded-2xl p-6 bg-surface cursor-pointer transition-all group">
                     <input 
                       type="file" 
                       className="hidden" 
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                      accept={type === "Resume" ? ".pdf" : ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) {
@@ -965,40 +869,6 @@ export default function DocumentsCenterPage() {
                     )}
                   </label>
                 </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted">Google Drive Link</label>
-                  {validatingLink ? (
-                    <div className="w-full h-14 bg-surface border border-border-subtle rounded-2xl px-5 flex items-center justify-center gap-3">
-                      <span className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                      <span className="text-xs font-semibold text-muted">Validating share status...</span>
-                    </div>
-                  ) : (
-                    <input 
-                      type="text" 
-                      value={reference} 
-                      onChange={(e) => setReference(e.target.value)}
-                      placeholder="e.g. https://drive.google.com/file/d/.../view"
-                      required
-                      className="w-full h-14 bg-surface border border-border-subtle rounded-2xl px-5 text-sm font-semibold focus:border-primary focus:ring-1 focus:ring-primary transition-all text-foreground outline-none"
-                    />
-                  )}
-                  <p className="text-[10px] text-muted-foreground/60 font-medium">Link must be shared as &quot;Anyone with the link can view&quot;.</p>
-                </div>
-              )}
-
-              <div className="flex items-center gap-3">
-                <input 
-                  type="checkbox" 
-                  id="isRequiredEdit"
-                  checked={isRequired}
-                  onChange={(e) => setIsRequired(e.target.checked)}
-                  className="h-5 w-5 rounded border-border-subtle text-primary focus:ring-primary cursor-pointer accent-primary"
-                />
-                <label htmlFor="isRequiredEdit" className="text-xs font-bold text-muted cursor-pointer selection:bg-transparent select-none">
-                  Mark as placement-critical required document
-                </label>
-              </div>
 
               <div className="flex gap-4 pt-4 border-t border-border-subtle/50">
                 <button 
@@ -1124,7 +994,13 @@ export default function DocumentsCenterPage() {
             <p className="text-xs text-muted font-bold uppercase tracking-widest mb-6">{previewDoc.type}</p>
             
             <div className="bg-surface rounded-2xl border border-border-subtle overflow-hidden relative">
-              {previewDoc.reference.toLowerCase().includes('.pdf') ? (
+              {previewDoc.reference.startsWith("/api/upload") || previewDoc.reference.includes("/api/upload?") ? (
+                <iframe
+                  src={previewDoc.reference}
+                  className="w-full h-[550px] border-0 bg-white"
+                  title={previewDoc.title}
+                />
+              ) : previewDoc.reference.toLowerCase().includes('.pdf') ? (
                 <iframe 
                   src={previewDoc.reference} 
                   className="w-full h-[550px] border-0" 

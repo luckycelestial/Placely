@@ -59,7 +59,13 @@ export function PreviewModal({ previewDoc, onClose, onUpdateStatus }: PreviewMod
         </div>
 
         <div className="bg-surface rounded-2xl border border-border-subtle overflow-hidden relative">
-          {getGoogleDrivePreviewUrl(previewDoc.url) ? (
+          {previewDoc.url.startsWith("/api/upload") || previewDoc.url.includes("/api/upload?") ? (
+            <iframe
+              src={previewDoc.url}
+              className="w-full h-[550px] border-0 bg-white"
+              title={previewDoc.title}
+            />
+          ) : getGoogleDrivePreviewUrl(previewDoc.url) ? (
             <iframe 
               src={getGoogleDrivePreviewUrl(previewDoc.url)!} 
               className="w-full h-[550px] border-0" 

@@ -439,10 +439,10 @@ function ATSTrackerContent() {
   return (
     <div className="space-y-4 h-[calc(100vh-184px)] md:h-[calc(100vh-112px)] flex flex-col relative -mt-3">
       {/* Top Bar Controls (Equal Shape & Heights, Extended Width, Pushed Up) */}
-      <div className="flex items-center justify-between gap-3 shrink-0 w-full">
-        <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0 w-full">
+        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0 w-full sm:min-w-[280px]">
           {/* Standalone Search Bar with Search Icon */}
-          <div className="relative flex-1 max-w-sm">
+          <div className="relative flex-1 min-w-[200px] sm:max-w-sm">
             <LuSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={14} />
             <input
               type="text"
@@ -454,7 +454,7 @@ function ATSTrackerContent() {
           </div>
 
           {/* Expanded Drive Dropdown Box (Fills Middle Gap) */}
-          <div className="flex-1 min-w-[260px]">
+          <div className="flex-1 min-w-[200px] sm:min-w-[260px]">
             <SearchableSelect
               options={[
                 { value: "All Drives", label: "All Drives" },
