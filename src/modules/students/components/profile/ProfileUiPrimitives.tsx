@@ -63,16 +63,16 @@ export function ScoreCard({
   return (
     <div
       className={cn(
-        "p-5 rounded-3xl border flex flex-col gap-2 transition-all",
+        "p-4 sm:p-5 rounded-3xl border flex flex-col gap-2 transition-all min-w-0",
         hasValue ? "bg-background border-border-subtle" : "bg-background/50 border-dashed border-border-subtle"
       )}
     >
-      <p className="text-[10px] font-black uppercase tracking-widest text-muted">
+      <p className="text-[10px] font-black uppercase tracking-widest text-muted truncate">
         {label}
         {optional && " (Optional)"}
       </p>
       {hasValue ? (
-        <p className="font-display text-3xl font-black text-foreground">
+        <p className="font-display text-2xl sm:text-3xl font-black text-foreground">
           {value}
           <span className="text-sm text-muted font-bold ml-1">{unit}</span>
         </p>
@@ -91,12 +91,12 @@ export function DetailItem({
   icon: React.ComponentType<{ size?: number; className?: string }>;
 }) {
   return (
-    <div className="flex items-center gap-4 group bg-background/50 rounded-3xl p-5 border border-border-subtle hover:border-primary transition-all">
-      <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all flex-shrink-0">
-        <Icon size={20} />
+    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 sm:gap-4 group bg-background/50 rounded-3xl p-4 sm:p-5 border border-border-subtle hover:border-primary transition-all min-w-0">
+      <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all flex-shrink-0">
+        <Icon size={18} />
       </div>
-      <div className="flex-1 overflow-hidden">
-        <p className="text-lg font-display font-bold tracking-tight text-foreground break-words whitespace-normal">
+      <div className="w-full min-w-0 overflow-hidden">
+        <p className="text-sm sm:text-lg font-display font-bold tracking-tight text-foreground break-words whitespace-normal">
           {value}
         </p>
       </div>
@@ -122,26 +122,26 @@ export function LinkCard({
       target={isPlaceholder ? undefined : "_blank"}
       rel="noreferrer"
       className={cn(
-        "flex items-center justify-between p-6 rounded-3xl bg-background border border-border-subtle hover:border-primary hover:bg-surface hover:shadow-xl hover:shadow-black/5 transition-all group",
+        "flex items-center justify-between gap-2 p-4 sm:p-6 rounded-3xl bg-background border border-border-subtle hover:border-primary hover:bg-surface hover:shadow-xl hover:shadow-black/5 transition-all group min-w-0",
         isPlaceholder && "opacity-50 cursor-default"
       )}
     >
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3 sm:gap-5 min-w-0 flex-1">
         <div
-          className="h-14 w-14 rounded-2xl flex items-center justify-center border border-border-subtle group-hover:border-transparent transition-all"
+          className="h-10 w-10 sm:h-14 sm:w-14 shrink-0 rounded-2xl flex items-center justify-center border border-border-subtle group-hover:border-transparent transition-all"
           style={{ color }}
         >
-          <Icon size={28} />
+          <Icon size={22} />
         </div>
-        <div className="flex flex-col gap-1">
-          <p className="font-display text-xl font-bold tracking-tight group-hover:text-primary transition-colors">
+        <div className="flex flex-col gap-0.5 sm:gap-1 min-w-0 flex-1">
+          <p className="font-display text-base sm:text-xl font-bold tracking-tight group-hover:text-primary transition-colors truncate">
             {title}
           </p>
-          <p className="font-sans text-xs font-semibold text-muted/60 lowercase">{url}</p>
+          <p className="font-sans text-[11px] sm:text-xs font-semibold text-muted/60 lowercase truncate">{url}</p>
         </div>
       </div>
       {!isPlaceholder && (
-        <div className="h-10 w-10 rounded-full border border-border-subtle flex items-center justify-center text-muted group-hover:text-primary group-hover:border-primary transition-all">
+        <div className="hidden sm:flex h-10 w-10 shrink-0 rounded-full border border-border-subtle items-center justify-center text-muted group-hover:text-primary group-hover:border-primary transition-all">
           <LuArrowRight size={20} />
         </div>
       )}

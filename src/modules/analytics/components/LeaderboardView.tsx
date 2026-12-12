@@ -233,9 +233,9 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
       {/* Header Info */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2">
-          <h2 className="font-display text-4xl font-black tracking-tighter text-foreground flex items-center gap-3">
-            <LuTrophy className="text-primary animate-bounce" size={36} />
-            Unified <span className="text-primary">Leaderboard.</span>
+          <h2 className="font-display text-3xl sm:text-4xl font-black tracking-tighter text-foreground flex items-center gap-3">
+            <LuTrophy className="text-primary animate-bounce shrink-0" size={32} />
+            <span>Unified <span className="text-primary">Leaderboard.</span></span>
           </h2>
           <p className="font-sans text-sm font-medium text-muted max-w-xl">
             See how you compare with peer students across LeetCode progress, secured placement offers, and developer projects.
@@ -244,7 +244,7 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-border-subtle gap-8 pt-2">
+      <div className="flex border-b border-border-subtle gap-5 sm:gap-8 pt-2 overflow-x-auto no-scrollbar">
         {[
           { id: "coding", label: "Coding stats", icon: <LuCode size={16} /> },
           { id: "drives", label: "Placement Drive", icon: <LuBriefcase size={16} /> },
@@ -254,7 +254,7 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
             key={t.id}
             onClick={() => setTab(t.id as "coding" | "drives" | "projects")}
             className={cn(
-              "pb-4 text-xs font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+              "pb-4 text-xs font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-all cursor-pointer shrink-0 whitespace-nowrap",
               tab === t.id
                 ? "border-primary text-primary"
                 : "border-transparent text-muted hover:text-foreground"
@@ -345,13 +345,13 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
             <div 
               key={row.id} 
               className={cn(
-                "flex items-center justify-between p-6 hover:bg-background/40 transition-colors group",
+                "flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 sm:p-6 hover:bg-background/40 transition-colors group",
                 isTop3 && "bg-primary/[0.005]"
               )}
             >
-              <div className="flex items-center gap-6 min-w-0">
+              <div className="flex items-center gap-3 sm:gap-6 min-w-0 flex-1">
                 {/* Rank indicator */}
-                <div className="w-10 flex justify-center shrink-0">
+                <div className="w-8 sm:w-10 flex justify-center shrink-0">
                   {rank === 1 ? (
                     <span className="h-8 w-8 rounded-full bg-yellow-500/10 text-yellow-600 flex items-center justify-center font-black text-sm border border-yellow-500/20">
                       <LuMedal size={16} />
@@ -375,20 +375,20 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
                 </div>
 
                 {/* Student Info */}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <h4 className="font-display text-base font-bold tracking-tight group-hover:text-primary transition-colors truncate">
                     {row.name}
                   </h4>
-                  <p className="font-sans text-[10px] font-black text-muted uppercase mt-0.5 tracking-widest flex items-center gap-1.5">
+                  <p className="font-sans text-[10px] font-black text-muted uppercase mt-0.5 tracking-widest flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                     <span>{row.department}</span>
-                    <span className="h-1 w-1 rounded-full bg-muted/40" />
-                    <span>Batch {row.year}</span>
+                    <span className="h-1 w-1 rounded-full bg-muted/40 shrink-0" />
+                    <span className="whitespace-nowrap">Batch {row.year}</span>
                   </p>
                 </div>
               </div>
 
               {/* Score output */}
-              <div className="flex items-center gap-3 shrink-0 bg-background/50 border border-border-subtle/50 px-4 py-2 rounded-2xl shadow-sm">
+              <div className="self-start sm:self-auto ml-11 sm:ml-0 flex items-center gap-2.5 sm:gap-3 shrink-0 bg-background/50 border border-border-subtle/50 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl shadow-sm">
                 {scoreIcon}
                 <span className="text-xs font-black uppercase tracking-widest text-foreground">
                   {scoreText}

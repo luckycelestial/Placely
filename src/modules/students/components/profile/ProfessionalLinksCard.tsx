@@ -84,7 +84,7 @@ export function ProfessionalLinksCard({
       }
     >
       {!isEditingLinks ? (
-        <div className="grid gap-4 sm:grid-cols-2 mt-6">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 mt-6">
           {profile?.github_url && !profile.github_url.includes("—") && profile.github_url.length > 5 && (
             <LinkCard title="GitHub" url={profile.github_url} icon={SiGithub} color="#181717" />
           )}

@@ -413,13 +413,13 @@ export function CompletedProblemsView({ currentStudentId }: CompletedProblemsVie
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
               {mySolvedNumbers.sort((a, b) => a - b).map((num) => {
                 const details = getProblemDetails(num);
                 return (
                   <div
                     key={num}
-                    className="p-3.5 rounded-2xl bg-foreground/5 border border-border-subtle/80 flex items-center justify-between gap-3 group hover:border-primary/30 transition-all"
+                    className="p-2.5 sm:p-3.5 rounded-2xl bg-foreground/5 border border-border-subtle/80 flex items-center justify-between gap-2 sm:gap-3 group hover:border-primary/30 transition-all min-w-0"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="px-2 py-1 rounded-xl bg-primary/10 text-primary font-black text-xs shrink-0">

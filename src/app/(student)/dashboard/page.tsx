@@ -160,8 +160,8 @@ export default function DashboardPage() {
       </section>
 
       {/* Stats Grid */}
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/progress" className="block transition-transform hover:scale-[1.02]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+        <Link href="/progress" className="block h-full transition-transform hover:scale-[1.02]">
           <StatCard 
             title="Applications" 
             value={stats.applicationsCount} 
@@ -169,7 +169,7 @@ export default function DashboardPage() {
             trend={{ value: "Active Stream", isUp: true }}
           />
         </Link>
-        <Link href="#notifications" className="block transition-transform hover:scale-[1.02]">
+        <Link href="#notifications" className="block h-full transition-transform hover:scale-[1.02]">
           <StatCard 
             title="Active Alerts" 
             value={stats.tasksCount} 
@@ -177,7 +177,7 @@ export default function DashboardPage() {
             description="Bulletin & Action alerts"
           />
         </Link>
-        <Link href="/progress" className="block transition-transform hover:scale-[1.02]">
+        <Link href="/progress" className="block h-full transition-transform hover:scale-[1.02]">
           <StatCard 
             title="Interviews" 
             value={stats.interviewsCount} 
@@ -185,7 +185,7 @@ export default function DashboardPage() {
             description="Across stages"
           />
         </Link>
-        <Link href="/progress" className="block transition-transform hover:scale-[1.02]">
+        <Link href="/progress" className="block h-full transition-transform hover:scale-[1.02]">
           <StatCard 
             title="Offers" 
             value={stats.offersCount} 

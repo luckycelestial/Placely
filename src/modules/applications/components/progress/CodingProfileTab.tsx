@@ -68,7 +68,7 @@ export function CodingProfileTab({
       </div>
 
       {/* Stats breakdown */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6">
         {[
           { label: "Total Solved", value: leetcodeStats.total, color: "text-foreground bg-foreground/5" },
           { label: "Easy Solved", value: leetcodeStats.easy || "—", color: "text-emerald-500 bg-emerald-500/10" },
@@ -81,10 +81,10 @@ export function CodingProfileTab({
         ].map((stat, i) => (
           <div
             key={i}
-            className="bg-surface border border-border-subtle p-6 rounded-3xl text-center space-y-2 flex flex-col justify-center min-h-[140px] shadow-sm"
+            className="bg-surface border border-border-subtle p-4 sm:p-6 rounded-3xl text-center space-y-2 flex flex-col justify-center min-h-[116px] sm:min-h-[140px] shadow-sm"
           >
             <span className="text-[10px] font-black text-muted uppercase tracking-widest">{stat.label}</span>
-            <span className={cn("text-4xl font-black rounded-2xl py-1 px-4 w-fit mx-auto", stat.color)}>
+            <span className={cn("text-3xl sm:text-4xl font-black rounded-2xl py-1 px-4 w-fit mx-auto", stat.color)}>
               {stat.value}
             </span>
           </div>

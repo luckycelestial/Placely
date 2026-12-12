@@ -104,7 +104,7 @@ export function CareerPreferencesCard({
     >
       {!isEditingPrefs ? (
         <div className="space-y-8 mt-4">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
             {preferredRoles.length > 0 ? (
               <DetailItem value={preferredRoles.join(" / ")} icon={LuBriefcase} />
             ) : (

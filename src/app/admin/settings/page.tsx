@@ -362,14 +362,14 @@ export default function SettingsPage() {
                       <span className="text-[11px] font-bold text-muted">4 Active Batches</span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
                       {activeBatches.map((batch) => {
                         const roman = getRomanYear(batch.yearNum);
                         const startYr = batch.graduationYear - 4;
                         return (
                           <div 
                             key={batch.value} 
-                            className="p-6 rounded-2xl border border-border-subtle bg-background hover:border-primary/40 transition-all flex flex-col justify-between space-y-4 hover:shadow-md group"
+                            className="p-4 sm:p-6 rounded-2xl border border-border-subtle bg-background hover:border-primary/40 transition-all flex flex-col justify-between space-y-3 sm:space-y-4 hover:shadow-md group"
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-black uppercase tracking-wider bg-primary/10 text-primary px-3 py-1 rounded-xl">
