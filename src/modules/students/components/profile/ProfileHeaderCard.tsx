@@ -99,11 +99,11 @@ export function ProfileHeaderCard({
 
   return (
     <div className="app-card overflow-hidden border border-border-subtle shadow-xl bg-surface">
-      <div className="p-8 md:p-12 relative">
-        <div className="flex flex-col lg:flex-row gap-10 items-start relative z-10">
+      <div className="p-5 sm:p-8 md:p-12 relative">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 items-center lg:items-start relative z-10">
           {/* Profile Image */}
           <div className="relative group flex-shrink-0">
-            <div className="h-44 w-44 rounded-3xl bg-surface p-2 shadow-sm transition-transform group-hover:scale-105 border border-border-subtle">
+            <div className="h-32 w-32 sm:h-44 sm:w-44 rounded-3xl bg-surface p-2 shadow-sm transition-transform group-hover:scale-105 border border-border-subtle">
               <div className="h-full w-full rounded-2xl bg-surface flex items-center justify-center text-primary/20 border border-primary/5 overflow-hidden">
                 {student?.users?.avatar_url ? (
                   <img
@@ -133,11 +133,11 @@ export function ProfileHeaderCard({
           </div>
 
           {/* Identity & Academic Info */}
-          <div className="flex-1 text-center lg:text-left">
-            <h2 className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground">
+          <div className="w-full min-w-0 flex-1 text-center lg:text-left">
+            <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground break-words">
               {student?.name || student?.users?.name || "Student"}
             </h2>
-            <p className="font-display text-2xl font-bold mt-2 text-muted-foreground/80">
+            <p className="font-display text-lg sm:text-2xl font-bold mt-2 text-muted-foreground/80 break-words">
               B.Tech {student?.department || "Department"} ({startYear}-{endYear} : {romanYear})
             </p>
 

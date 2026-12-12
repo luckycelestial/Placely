@@ -240,7 +240,7 @@ export default function JobDrivesPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 w-full md:w-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           {["All", "Full-time", "Internship", "Contract", "Intern + Full-time"].map((category) => (
             <button
               key={category}

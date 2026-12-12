@@ -495,10 +495,10 @@ export default function DocumentsCenterPage() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-8">
           <div>
-            <h2 className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
+            <h2 className="font-display text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
               Documents <span className="text-primary">Center.</span>
             </h2>
-            <p className="font-sans text-xl font-medium text-muted max-w-2xl leading-relaxed mt-2">
+            <p className="font-sans text-base sm:text-xl font-medium text-muted max-w-2xl leading-relaxed mt-2">
               Manage your placement identity. Keep your certifications, proofs, and resumes updated for completeness.
             </p>
           </div>
@@ -582,13 +582,13 @@ export default function DocumentsCenterPage() {
             <div 
               key={doc.id} 
               onClick={() => doc.reference !== "Not Provided" && handlePreviewDoc(doc)}
-              className="app-card group hover:border-primary/50 transition-all cursor-pointer"
+              className="app-card group hover:border-primary/50 transition-all cursor-pointer min-w-0 overflow-hidden"
             >
-              <div className="p-8 flex items-start gap-6">
+              <div className="p-5 sm:p-8 flex items-start gap-4 sm:gap-6">
                 <div className={cn(
-                  "h-20 w-20 rounded-3xl flex items-center justify-center shrink-0 border border-border-subtle transition-all group-hover:scale-105 bg-primary/5 text-primary"
+                  "h-14 w-14 sm:h-20 sm:w-20 rounded-2xl sm:rounded-3xl flex items-center justify-center shrink-0 border border-border-subtle transition-all group-hover:scale-105 bg-primary/5 text-primary"
                 )}>
-                  {doc.format === "file" || doc.storagePath ? <LuFileText size={32} /> : <LuLink size={32} />}
+                  {doc.format === "file" || doc.storagePath ? <LuFileText size={28} /> : <LuLink size={28} />}
                 </div>
                 
                 <div className="flex-1 min-w-0">
@@ -616,12 +616,12 @@ export default function DocumentsCenterPage() {
                     {doc.reference !== "Not Provided" && <LuExternalLink size={12} className="text-muted/40" />}
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between">
-                     <div className="flex items-center gap-4">
+                  <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-between gap-3">
+                     <div className="flex flex-wrap items-center gap-2 sm:gap-4 min-w-0">
                        <StatusBadge status={doc.status} />
                        <span className="text-[10px] font-bold text-muted/40 uppercase tracking-widest">{doc.timestamp}</span>
                      </div>
-                     <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                     <div className="flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
                        <button 
                          onClick={(e) => { e.stopPropagation(); handleOpenEditModal(doc); }}
                          className="h-10 w-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-muted hover:text-primary transition-all cursor-pointer"
@@ -642,7 +642,7 @@ export default function DocumentsCenterPage() {
               </div>
               
               {doc.status === "Not Provided" && (
-                <div className="px-8 py-4 bg-red-50/50 border-t border-red-100 flex items-center justify-between group-hover:bg-red-50 transition-colors">
+                <div className="px-5 sm:px-8 py-4 bg-red-50/50 border-t border-red-100 flex flex-wrap items-center justify-between gap-2 group-hover:bg-red-50 transition-colors">
                   <div className="flex items-center gap-2 text-red-600 font-sans text-xs font-bold">
                     <LuCircleAlert size={16} />
                     Missing critical document
@@ -661,7 +661,7 @@ export default function DocumentsCenterPage() {
       )}
 
       {/* Info Panel */}
-      <div className="app-card p-10 bg-primary/5 border-primary/20 relative overflow-hidden">
+      <div className="app-card p-6 sm:p-10 bg-primary/5 border-primary/20 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
            <div className="flex gap-6">
              <div className="h-14 w-14 rounded-2xl bg-primary text-white flex items-center justify-center shadow-tactile shrink-0">

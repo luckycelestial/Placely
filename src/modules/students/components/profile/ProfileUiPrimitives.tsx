@@ -18,15 +18,15 @@ export function Chip({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-bold transition-all",
+        "flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-full border text-xs sm:text-sm font-bold transition-all max-w-full min-w-0",
         highlight
           ? "bg-primary/10 border-primary/20 text-primary"
           : "bg-surface border-border-subtle text-foreground"
       )}
     >
-      <Icon size={14} className={highlight ? "text-primary" : "text-muted"} />
-      {label && <span className="text-[10px] text-muted uppercase tracking-widest font-black">{label}</span>}
-      <span>{value}</span>
+      <Icon size={14} className={cn("shrink-0", highlight ? "text-primary" : "text-muted")} />
+      {label && <span className="text-[10px] text-muted uppercase tracking-widest font-black shrink-0">{label}</span>}
+      <span className="truncate">{value}</span>
     </div>
   );
 }

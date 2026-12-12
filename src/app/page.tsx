@@ -130,7 +130,7 @@ export default function TenantEntryPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-8 animate-in fade-in slide-in-from-left-10 duration-1000 delay-300">
+          <div className="flex flex-wrap items-center gap-5 sm:gap-8 animate-in fade-in slide-in-from-left-10 duration-1000 delay-300">
             <div className="space-y-1">
               <p className="text-white text-2xl font-black">10k+</p>
               <p className="text-white/40 text-xs font-bold uppercase tracking-widest">Active Students</p>
@@ -148,14 +148,14 @@ export default function TenantEntryPage() {
           </div>
         </div>
 
-        <div className="absolute bottom-12 left-12 lg:left-24 flex items-center gap-4 text-white/20 animate-in fade-in duration-1000 delay-1000">
+        <div className="mt-8 flex items-center gap-3 text-white/30 lg:mt-0 lg:absolute lg:bottom-12 lg:left-24 animate-in fade-in duration-1000 delay-1000">
           <LuSparkles size={20} />
           <span className="text-[10px] font-black uppercase tracking-[0.3em]">Precision Orchestrated</span>
         </div>
       </div>
 
       {/* Right Section: Login Area */}
-      <div className="w-full lg:w-[45%] flex flex-col justify-center p-8 lg:p-20 bg-background relative border-l border-border-subtle">
+      <div className="w-full lg:w-[45%] flex flex-col justify-center p-6 sm:p-8 lg:p-20 bg-background relative border-t lg:border-t-0 lg:border-l border-border-subtle">
         <div className="max-w-[420px] mx-auto w-full space-y-8">
           <div className="space-y-6 flex flex-col items-center text-center">
             <div className="flex flex-row items-center justify-center gap-4 animate-in fade-in slide-in-from-bottom-8 duration-1000">
@@ -255,7 +255,7 @@ export default function TenantEntryPage() {
           </div>
         </div>
 
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center space-y-2">
+        <div className="mt-10 lg:mt-0 lg:absolute lg:bottom-6 lg:left-1/2 lg:-translate-x-1/2 text-center space-y-2 w-full lg:w-auto px-2">
           <div className="flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-widest text-muted">
             <a href="/privacy" className="hover:text-primary transition-colors">
               Privacy Policy

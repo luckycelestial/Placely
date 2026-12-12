@@ -512,7 +512,7 @@ export default function AdminDocumentsPage() {
           <LuSearch size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 w-full md:w-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
           {(["All", "Pending", "Completed", "Missing"] as const).map(tab => (
             <button
               key={tab}
