@@ -5,21 +5,39 @@
   --font-sub: var(--font-inter), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
 
+  /* Facebook Theme Palette */
+  --color-background: #f0f2f5;
+  --color-foreground: #1c1e21;
+
+  --color-primary: #1877f2;
+  --color-primary-dark: #166fe5;
+  --color-secondary: #e7f3ff;
+  --color-surface: #ffffff;
+  --color-muted: #65676b;
+  --color-border-subtle: #dadde1;
+
+  --radius-card: 24px;
+  --radius-button: 9999px;
+
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px rgba(0, 0, 0, 0.04);
+  --shadow-tactile: 0 4px 0 0 rgba(0, 0, 0, 0.05);
+}
+
+/* Red Theme Override (toggled dynamically in UI via data-theme="red") */
+html[data-theme="red"] {
   --color-background: #fcfcfc;
   --color-foreground: #1f1f1f;
-  
   --color-primary: #ff383c;
   --color-primary-dark: #dc143c;
   --color-secondary: #ffd400;
   --color-surface: #ffffff;
   --color-muted: #475569;
   --color-border-subtle: #e6e6e6;
-
-  --radius-card: 24px;
-  --radius-button: 9999px;
-
   --shadow-soft: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-  --shadow-tactile: 0 4px 0 0 rgba(0, 0, 0, 0.05);
+}
+
+html[data-theme="red"] select:focus {
+  box-shadow: 0 0 0 2px rgba(255, 56, 60, 0.15);
 }
 
 html.theme-default,
@@ -30,7 +48,7 @@ html.theme-default,
 }
 
 @layer base {
-html, body {
+  html, body {
     width: 100%;
     height: 100%;
     margin: 0;
@@ -97,7 +115,7 @@ html, body {
     @apply relative inline-block;
     &::after {
       content: '';
-      @apply absolute bottom-0 left-0 -z-10 h-[40%] w-full bg-secondary opacity-60;
+      @apply absolute bottom-0 left-0 -z-10 h-[40%] w-full bg-secondary opacity-80;
     }
   }
 }
@@ -140,7 +158,7 @@ html, body {
   .no-print {
     display: none !important;
   }
-  
+
   body {
     background: white !important;
     padding: 0 !important;
@@ -152,7 +170,7 @@ html, body {
 
   .app-card {
     box-shadow: none !important;
-    border: 1px solid #e6e6e6 !important;
+    border: 1px solid #dadde1 !important;
     break-inside: avoid;
   }
 
@@ -182,7 +200,7 @@ select {
   transition: all 0.2s ease;
   cursor: pointer;
   appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%2365676b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1rem;
@@ -190,7 +208,7 @@ select {
 
 select:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgba(255, 56, 60, 0.15);
+  box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.2);
 }
 
 select:disabled {

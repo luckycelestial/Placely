@@ -17,6 +17,8 @@ export function ThemeSync() {
         "theme-cambria"
       );
       html.classList.add("theme-default");
+      const savedTheme = localStorage.getItem("placely_theme");
+      html.dataset.theme = savedTheme === "red" ? "red" : "facebook";
       localStorage.removeItem("careerbridge-design");
       localStorage.removeItem("careerbridge-theme");
     } catch {

@@ -1,11 +1,13 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [pg_trgm(schema: "extensions")]
 }
 
 model User {
@@ -24,6 +26,7 @@ model User {
   auditLogs       AuditLog[]
   consents        UserConsent[]
   erasureRequests ErasureRequest[]
+  placementForms  PlacementForm[]
 
   @@map("users")
 }
@@ -67,11 +70,15 @@ model Student {
   offers          Offer[]
   projects        StudentProject[]
   erasureRequests ErasureRequest[]
+  formResponses   FormResponse[]
 
   @@index([userId])
   @@index([department, year, placementStatus])
   @@index([deletedAt, department, year, placementStatus])
   @@index([cgpa])
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "students_name_trgm_idx", type: Gin)
+  @@index([registerNumber(ops: raw("gin_trgm_ops"))], map: "students_register_number_trgm_idx", type: Gin)
+  @@index([rollNumber(ops: raw("gin_trgm_ops"))], map: "students_roll_number_trgm_idx", type: Gin)
   @@map("students")
 }
 
@@ -116,6 +123,7 @@ model StudentProfile {
   updatedAt          DateTime  @updatedAt @map("updated_at")
 
   @@index([studentId])
+  @@index([specializations(ops: JsonbPathOps)], map: "student_profiles_specializations_gin_idx", type: Gin)
   @@map("student_profiles")
 }
 
@@ -181,6 +189,7 @@ model Company {
   jobDrives JobDrive[]
   offers    Offer[]
 
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "companies_name_trgm_idx", type: Gin)
   @@map("companies")
 }
 
@@ -214,6 +223,8 @@ model JobDrive {
   @@index([status, applicationEnd])
   @@index([companyId])
   @@index([deletedAt, status, createdAt])
+  @@index([title(ops: raw("gin_trgm_ops"))], map: "job_drives_title_trgm_idx", type: Gin)
+  @@index([roleTitle(ops: raw("gin_trgm_ops"))], map: "job_drives_role_title_trgm_idx", type: Gin)
   @@map("job_drives")
 }
 
@@ -400,6 +411,7 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
+  @@index([entityId, action])
   @@map("audit_logs")
 }
 
@@ -565,4 +577,52 @@ model ErasureExternalOperation {
   @@unique([erasureRequestId, operationType, targetRef], map: "erasure_external_ops_req_type_target_key")
   @@index([status, nextRetryAt])
   @@map("erasure_external_operations")
+}
+
+model PlacementForm {
+  id                   String    @id @default(uuid()) @db.Uuid
+  title                String
+  description          String?
+  status               String    @default("DRAFT") // DRAFT, PUBLISHED, CLOSED
+  schemaVersion        Int       @default(1) @map("schema_version")
+  questions            Json      @default("[]")
+  publishedQuestions   Json?     @map("published_questions")
+  targetType           String    @default("ALL") @map("target_type") // ALL, TARGETED
+  targetDepartments    Json?     @map("target_departments")
+  targetYears          Json?     @map("target_years")
+  targetStudentIds     Json?     @map("target_student_ids")
+  allowViewOwnResponse Boolean   @default(true) @map("allow_view_own_response")
+  deadline             DateTime?
+  createdByUserId      String?   @map("created_by_user_id") @db.Uuid
+  createdBy            User?     @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  publishedAt          DateTime? @map("published_at")
+  closedAt             DateTime? @map("closed_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+  deletedAt            DateTime? @map("deleted_at")
+
+  responses FormResponse[]
+
+  @@index([status, deadline])
+  @@index([deletedAt, status, createdAt])
+  @@index([createdByUserId])
+  @@map("placement_forms")
+}
+
+model FormResponse {
+  id            String        @id @default(uuid()) @db.Uuid
+  formId        String        @map("form_id") @db.Uuid
+  form          PlacementForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  studentId     String        @map("student_id") @db.Uuid
+  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  schemaVersion Int           @default(1) @map("schema_version")
+  answers       Json
+  submittedAt   DateTime      @default(now()) @map("submitted_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  @@unique([formId, studentId])
+  @@index([formId, submittedAt])
+  @@index([studentId, submittedAt])
+  @@map("form_responses")
 }

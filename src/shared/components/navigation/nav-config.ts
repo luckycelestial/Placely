@@ -7,7 +7,8 @@ import {
   LuAward,
   LuActivity,
   LuLayers,
-  LuWorkflow
+  LuWorkflow,
+  LuListChecks
 } from "react-icons/lu";
 
 export const STUDENT_NAV_ITEMS = [
@@ -40,6 +41,11 @@ export const STUDENT_NAV_ITEMS = [
     title: "Documents Center",
     href: "/documents",
     icon: LuFolderOpen,
+  },
+  {
+    title: "Forms",
+    href: "/forms",
+    icon: LuListChecks,
   },
 ];
 
@@ -78,6 +84,11 @@ export const ADMIN_NAV_ITEMS = [
     title: "ATS Tracker",
     href: "/admin/ats",
     icon: LuWorkflow,
+  },
+  {
+    title: "Forms",
+    href: "/admin/forms",
+    icon: LuListChecks,
   },
   /* {
     title: "Notices & Events",

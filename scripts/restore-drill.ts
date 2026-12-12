@@ -122,6 +122,10 @@ async function main() {
         await drillPrisma.$executeRawUnsafe(`DROP SCHEMA IF EXISTS public CASCADE`);
       }
 
+      // Ensure Supabase-standard extensions required by schema-scoped pg_dump restores exist in the disposable DB
+      await drillPrisma.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS extensions`);
+      await drillPrisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions`);
+
       const tRestoreStart = performance.now();
       execSync(
         `pg_restore --exit-on-error -d "${drillUrl.toString()}" --no-owner --no-acl "${restoredPlainFile}"`,
