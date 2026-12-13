@@ -108,22 +108,22 @@ export function CareerPreferencesCard({
             {preferredRoles.length > 0 ? (
               <DetailItem value={preferredRoles.join(" / ")} icon={LuBriefcase} />
             ) : (
-              <div className="flex items-center gap-4 bg-background/50 rounded-3xl p-5 border border-dashed border-border-subtle">
-                <div className="h-10 w-10 rounded-xl bg-muted/15 flex items-center justify-center text-muted flex-shrink-0">
-                  <LuBriefcase size={20} />
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 sm:gap-4 bg-background/50 rounded-3xl p-4 sm:p-5 border border-dashed border-border-subtle min-w-0">
+                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-muted/15 flex items-center justify-center text-muted flex-shrink-0">
+                  <LuBriefcase size={18} />
                 </div>
-                <p className="text-sm text-muted font-bold">No preferred roles selected</p>
+                <p className="text-xs sm:text-sm text-muted font-bold">No preferred roles selected</p>
               </div>
             )}
             <DetailItem value={`Interest: ${placementInterest}`} icon={LuActivity} />
             {preferredLocations.length > 0 ? (
               <DetailItem value={preferredLocations.join(", ")} icon={LuMapPin} />
             ) : (
-              <div className="flex items-center gap-4 bg-background/50 rounded-3xl p-5 border border-dashed border-border-subtle">
-                <div className="h-10 w-10 rounded-xl bg-muted/15 flex items-center justify-center text-muted flex-shrink-0">
-                  <LuMapPin size={20} />
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 sm:gap-4 bg-background/50 rounded-3xl p-4 sm:p-5 border border-dashed border-border-subtle min-w-0">
+                <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-muted/15 flex items-center justify-center text-muted flex-shrink-0">
+                  <LuMapPin size={18} />
                 </div>
-                <p className="text-sm text-muted font-bold">No preferred locations selected</p>
+                <p className="text-xs sm:text-sm text-muted font-bold">No preferred locations selected</p>
               </div>
             )}
 

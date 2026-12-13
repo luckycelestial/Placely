@@ -437,7 +437,7 @@ function ATSTrackerContent() {
     (endDate ? 1 : 0);
 
   return (
-    <div className="space-y-4 min-h-[60dvh] md:h-[calc(100vh-112px)] flex flex-col relative -mt-1 md:-mt-3 w-full max-w-full min-w-0">
+    <div className="space-y-4 min-h-[60dvh] md:h-[calc(100vh-112px)] flex flex-col relative -mt-1 md:-mt-3 w-full max-w-full min-w-0 overflow-x-hidden">
       {/* Top Bar Controls (Equal Shape & Heights, Extended Width, Pushed Up) */}
       <div className="flex flex-wrap items-center justify-between gap-3 shrink-0 w-full min-w-0">
         <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0 w-full sm:min-w-[280px]">

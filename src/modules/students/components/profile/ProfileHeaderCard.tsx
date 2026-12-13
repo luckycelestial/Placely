@@ -99,73 +99,96 @@ export function ProfileHeaderCard({
 
   return (
     <div className="app-card overflow-hidden border border-border-subtle shadow-xl bg-surface">
-      <div className="p-5 sm:p-8 md:p-12 relative">
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 items-center lg:items-start relative z-10">
-          {/* Profile Image */}
-          <div className="relative group flex-shrink-0">
-            <div className="h-32 w-32 sm:h-44 sm:w-44 rounded-3xl bg-surface p-2 shadow-sm transition-transform group-hover:scale-105 border border-border-subtle">
-              <div className="h-full w-full rounded-2xl bg-surface flex items-center justify-center text-primary/20 border border-primary/5 overflow-hidden">
-                {student?.users?.avatar_url ? (
-                  <img
-                    src={student.users.avatar_url}
-                    alt="Profile"
-                    className="h-full w-full object-cover rounded-2xl"
-                  />
-                ) : (
-                  <LuUser size={100} />
+      <div className="p-4 sm:p-8 md:p-12 relative">
+        <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-10 items-stretch lg:items-start relative z-10">
+          {/* Mobile: Avatar Left + Identity Right | Desktop: Avatar Left + Identity Middle */}
+          <div className="flex flex-row items-center lg:items-start gap-4 sm:gap-6 lg:gap-10 min-w-0 flex-1">
+            {/* Profile Image */}
+            <div className="relative group flex-shrink-0">
+              <div className="h-20 w-20 sm:h-32 sm:w-32 lg:h-44 lg:w-44 rounded-2xl sm:rounded-3xl bg-surface p-1.5 sm:p-2 shadow-sm transition-transform group-hover:scale-105 border border-border-subtle">
+                <div className="h-full w-full rounded-xl sm:rounded-2xl bg-surface flex items-center justify-center text-primary/20 border border-primary/5 overflow-hidden">
+                  {student?.users?.avatar_url ? (
+                    <img
+                      src={student.users.avatar_url}
+                      alt="Profile"
+                      className="h-full w-full object-cover rounded-xl sm:rounded-2xl"
+                    />
+                  ) : (
+                    <>
+                      <LuUser size={44} className="sm:hidden" />
+                      <LuUser size={100} className="hidden sm:block" />
+                    </>
+                  )}
+                </div>
+              </div>
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute -bottom-1 -right-1 sm:-bottom-2 sm:-right-2 h-8 w-8 sm:h-12 sm:w-12 rounded-xl sm:rounded-2xl bg-primary text-white shadow-lg border-2 sm:border-4 border-white flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
+                aria-label="Upload profile photo"
+              >
+                <LuUpload size={14} className="sm:hidden" />
+                <LuUpload size={20} className="hidden sm:block" />
+              </button>
+            </div>
+
+            {/* Identity & Academic Info */}
+            <div className="w-full min-w-0 flex-1 text-left">
+              <h2 className="font-display text-xl sm:text-4xl lg:text-6xl font-black tracking-tighter text-foreground break-words leading-tight">
+                {student?.name || student?.users?.name || "Student"}
+              </h2>
+              <p className="font-display text-xs sm:text-lg lg:text-2xl font-bold mt-0.5 sm:mt-2 text-muted-foreground/80 break-words">
+                B.Tech {student?.department || "Department"} ({startYear}-{endYear} : {romanYear})
+              </p>
+
+              {/* Identity chips */}
+              <div className="flex flex-wrap items-center justify-start gap-1.5 sm:gap-3 mt-2.5 sm:mt-5">
+                {student?.register_number && (
+                  <Chip icon={LuBook} label="Reg." value={student.register_number} />
                 )}
+                {student?.roll_number && <Chip icon={LuHash} label="Roll" value={student.roll_number} />}
+                {student?.gender && <Chip icon={LuUser} label="" value={student.gender} />}
+                {dobFormatted && <Chip icon={LuCalendar} label="DOB" value={dobFormatted} />}
+                <Chip icon={LuGraduationCap} label="CGPA" value={`${aggregateCgpa} / 10`} highlight />
+              </div>
+
+              {/* Desktop Completeness Bar */}
+              <div className="hidden lg:block mt-8 max-w-sm">
+                <div className="flex justify-between items-end mb-2">
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted/60">
+                    Profile Completeness
+                  </span>
+                  <span className="text-xl font-display font-black text-primary">{completionPercentage}%</span>
+                </div>
+                <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border-subtle">
+                  <div
+                    className="h-full bg-primary transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(255,56,60,0.2)]"
+                    style={{ width: `${completionPercentage}%` }}
+                  />
+                </div>
               </div>
             </div>
-            <input
-              type="file"
-              ref={fileInputRef}
-              className="hidden"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="absolute -bottom-2 -right-2 h-12 w-12 rounded-2xl bg-primary text-white shadow-lg border-4 border-white flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
-              aria-label="Upload profile photo"
-            >
-              <LuUpload size={20} />
-            </button>
           </div>
 
-          {/* Identity & Academic Info */}
-          <div className="w-full min-w-0 flex-1 text-center lg:text-left">
-            <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground break-words">
-              {student?.name || student?.users?.name || "Student"}
-            </h2>
-            <p className="font-display text-lg sm:text-2xl font-bold mt-2 text-muted-foreground/80 break-words">
-              B.Tech {student?.department || "Department"} ({startYear}-{endYear} : {romanYear})
-            </p>
-
-            {/* Identity chips */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mt-5">
-              {student?.register_number && (
-                <Chip icon={LuBook} label="Reg." value={student.register_number} />
-              )}
-              {student?.roll_number && <Chip icon={LuHash} label="Roll" value={student.roll_number} />}
-              {student?.gender && <Chip icon={LuUser} label="" value={student.gender} />}
-              {dobFormatted && <Chip icon={LuCalendar} label="DOB" value={dobFormatted} />}
-              <Chip icon={LuGraduationCap} label="CGPA" value={`${aggregateCgpa} / 10`} highlight />
+          {/* Mobile Completeness Bar (below photo + name/info row) */}
+          <div className="lg:hidden w-full pt-1">
+            <div className="flex justify-between items-end mb-1.5">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted/60">
+                Profile Completeness
+              </span>
+              <span className="text-sm font-display font-black text-primary">{completionPercentage}%</span>
             </div>
-
-            {/* Completeness Bar */}
-            <div className="mt-8 max-w-sm mx-auto lg:mx-0">
-              <div className="flex justify-between items-end mb-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted/60">
-                  Profile Completeness
-                </span>
-                <span className="text-xl font-display font-black text-primary">{completionPercentage}%</span>
-              </div>
-              <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border-subtle">
-                <div
-                  className="h-full bg-primary transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(255,56,60,0.2)]"
-                  style={{ width: `${completionPercentage}%` }}
-                />
-              </div>
+            <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border-subtle">
+              <div
+                className="h-full bg-primary transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(255,56,60,0.2)]"
+                style={{ width: `${completionPercentage}%` }}
+              />
             </div>
           </div>
 
@@ -312,7 +335,7 @@ export function ProfileHeaderCard({
                 </div>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2 sm:space-y-3">
                 <HeaderDetailItem
                   icon={LuMail}
                   value={

@@ -48,7 +48,7 @@ export function AcademicScoresCard({ academics }: AcademicScoresCardProps) {
               const pct = val ? (val / 10) * 100 : 0;
               return (
                 <div key={key} className="flex flex-col items-center gap-2">
-                  <div className="relative w-full h-24 bg-background rounded-2xl border border-border-subtle overflow-hidden flex flex-col-reverse">
+                  <div className="relative w-full h-14 sm:h-24 bg-background rounded-xl sm:rounded-2xl border border-border-subtle overflow-hidden flex flex-col-reverse">
                     <div
                       className={cn(
                         "w-full transition-all duration-700 rounded-b-2xl",

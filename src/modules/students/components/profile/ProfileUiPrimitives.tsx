@@ -18,7 +18,7 @@ export function Chip({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-full border text-xs sm:text-sm font-bold transition-all max-w-full min-w-0",
+        "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-2 rounded-full border text-[11px] sm:text-sm font-bold transition-all max-w-full min-w-0",
         highlight
           ? "bg-primary/10 border-primary/20 text-primary"
           : "bg-surface border-border-subtle text-foreground"
@@ -39,9 +39,9 @@ export function HeaderDetailItem({
   icon: React.ComponentType<{ size?: number; className?: string }>;
 }) {
   return (
-    <div className="flex items-center gap-4 bg-surface/50 border border-border-subtle p-4 rounded-2xl w-full lg:min-w-[340px] shadow-sm hover:shadow-md transition-shadow">
-      <div className="h-10 w-10 rounded-xl bg-primary/5 flex items-center justify-center text-primary flex-shrink-0">
-        <Icon size={20} />
+    <div className="flex items-center gap-3 sm:gap-4 bg-surface/50 border border-border-subtle p-3 sm:p-4 rounded-2xl w-full lg:min-w-[340px] shadow-sm hover:shadow-md transition-shadow">
+      <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-primary/5 flex items-center justify-center text-primary flex-shrink-0">
+        <Icon size={18} />
       </div>
       <div className="text-sm font-bold text-foreground truncate w-full">{value}</div>
     </div>
@@ -69,7 +69,7 @@ export function ScoreCard({
     >
       <p className="text-[10px] font-black uppercase tracking-widest text-muted truncate">
         {label}
-        {optional && " (Optional)"}
+        {optional && " (Opt.)"}
       </p>
       {hasValue ? (
         <p className="font-display text-2xl sm:text-3xl font-black text-foreground">
