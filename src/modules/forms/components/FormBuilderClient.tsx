@@ -358,7 +358,7 @@ export function FormBuilderClient({ initialForm }: { initialForm: AdminFormDetai
             type="button"
             onClick={() => runAction("duplicate")}
             disabled={actionLoading}
-            className="btn-outline py-1.5 px-3 text-xs bg-white"
+            className="btn-outline py-1.5 px-3 text-xs bg-surface"
           >
             <LuCopy size={14} />
             Duplicate as Draft

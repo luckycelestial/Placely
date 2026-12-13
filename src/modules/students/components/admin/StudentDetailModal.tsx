@@ -103,10 +103,10 @@ export function StudentDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="student-detail-title"
-        className="relative w-full max-w-xl bg-white h-full shadow-2xl border-l border-border-subtle flex flex-col animate-in slide-in-from-right duration-300"
+        className="relative w-full max-w-xl bg-surface h-full shadow-2xl border-l border-border-subtle flex flex-col animate-in slide-in-from-right duration-300"
       >
         {/* Header */}
-        <div className="px-8 py-6 border-b border-border-subtle flex items-center justify-between bg-white sticky top-0 z-10">
+        <div className="px-8 py-6 border-b border-border-subtle flex items-center justify-between bg-surface sticky top-0 z-10">
           <div className="flex items-center gap-4">
             <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-black text-xl">
               {student.name.charAt(0)}

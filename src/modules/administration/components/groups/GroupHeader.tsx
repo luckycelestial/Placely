@@ -64,7 +64,7 @@ export function GroupHeader({
           {isGroupSwitcherOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={onCloseSwitcher} />
-              <div className="absolute left-0 mt-2 w-72 rounded-2xl border border-border-subtle bg-white shadow-2xl py-3.5 z-20 animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="absolute left-0 mt-2 w-72 rounded-2xl border border-border-subtle bg-surface shadow-2xl py-3.5 z-20 animate-in fade-in slide-in-from-top-2 duration-200">
                 <div className="px-4 pb-2 border-b border-border-subtle/50 mb-2">
                   <span className="text-[9px] font-black uppercase tracking-widest text-muted block">Switch Cohort</span>
                 </div>

@@ -390,7 +390,7 @@ export default function DriveDialog({ isOpen, onClose, onSuccess, drive }: Drive
                     <div className="flex items-center gap-3 min-w-0">
                       <div className={cn(
                         "h-8 w-8 rounded-lg flex items-center justify-center p-1.5 transition-all border border-border-subtle shrink-0",
-                        selectedCompany ? "bg-white" : "bg-surface"
+                        selectedCompany ? "bg-surface" : "bg-surface"
                       )}>
                         {selectedCompany?.logo_url ? (
                           <img src={selectedCompany.logo_url} alt="" className="h-full w-full object-contain" />

@@ -112,7 +112,7 @@ export async function verifyTurnstileToken(params: {
     }
 
     if (!expectedHostnames.has(result.hostname)) {
-      console.warn(`[Turnstile] Hostname mismatch: '${result.hostname}' not in allowlist`, Array.from(expectedHostnames));
+      console.warn("[Turnstile] Hostname mismatch not in allowlist:", result.hostname, Array.from(expectedHostnames));
       return { success: false, error: "Hostname not authorized" };
     }
 

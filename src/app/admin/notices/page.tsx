@@ -566,7 +566,7 @@ export default function NoticesPage() {
                         "text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg",
                         event.status === "Upcoming" ? "bg-emerald-500/10 text-emerald-600" :
                         event.status === "Scheduled" ? "bg-blue-500/10 text-blue-600" :
-                        event.status === "Completed" ? "bg-gray-500/10 text-gray-600" :
+                        event.status === "Completed" ? "bg-gray-500/10 text-muted" :
                         "bg-red-500/10 text-red-600"
                       )}>
                         {event.status}

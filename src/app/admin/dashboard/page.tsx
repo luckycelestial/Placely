@@ -265,12 +265,12 @@ export default function AdminDashboardPage() {
 
 function StatCard({ title, value, icon: Icon, trend, color, className }: any) {
   const colorMap: any = {
-    indigo: "text-indigo-600 bg-indigo-50 border-indigo-200/60",
-    emerald: "text-emerald-600 bg-emerald-50 border-emerald-200/60",
-    cyan: "text-cyan-600 bg-cyan-50 border-cyan-200/60",
-    amber: "text-amber-600 bg-amber-50 border-amber-200/60",
-    purple: "text-purple-600 bg-purple-50 border-purple-200/60",
-    primary: "text-indigo-600 bg-indigo-50 border-indigo-200/60"
+    indigo: "text-indigo-600 bg-indigo-50 border-indigo-200/60 dark:text-indigo-400 dark:bg-indigo-500/15 dark:border-indigo-500/20",
+    emerald: "text-emerald-600 bg-emerald-50 border-emerald-200/60 dark:text-emerald-400 dark:bg-emerald-500/15 dark:border-emerald-500/20",
+    cyan: "text-cyan-600 bg-cyan-50 border-cyan-200/60 dark:text-cyan-400 dark:bg-cyan-500/15 dark:border-cyan-500/20",
+    amber: "text-amber-600 bg-amber-50 border-amber-200/60 dark:text-amber-400 dark:bg-amber-500/15 dark:border-amber-500/20",
+    purple: "text-purple-600 bg-purple-50 border-purple-200/60 dark:text-purple-400 dark:bg-purple-500/15 dark:border-purple-500/20",
+    primary: "text-indigo-600 bg-indigo-50 border-indigo-200/60 dark:text-indigo-400 dark:bg-indigo-500/15 dark:border-indigo-500/20"
   };
 
   return (
@@ -291,7 +291,7 @@ function StatCard({ title, value, icon: Icon, trend, color, className }: any) {
       </div>
       <div className="mt-4">
         <p className="text-muted text-[10px] md:text-xs font-black uppercase tracking-widest leading-none mb-1.5">{title}</p>
-        <h3 className="text-2xl md:text-3xl font-black tracking-tighter text-slate-900">{value}</h3>
+        <h3 className="text-2xl md:text-3xl font-black tracking-tighter text-foreground">{value}</h3>
       </div>
     </div>
   );

@@ -49,6 +49,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${bricolage.variable}`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=document.documentElement;var t=localStorage.getItem("placely_theme");d.dataset.theme=t==="red"?"red":"facebook";var m=localStorage.getItem("placely_mode");var dark=m==="dark"||(m!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);d.dataset.mode=dark?"dark":"light";if(dark)d.classList.add("dark");}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
         <ThemeSync />
         <PwaRegister />

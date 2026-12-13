@@ -230,7 +230,7 @@ export function PlacedStudentsDirectoryTable({
 
 export function PredictiveTeaser() {
   return (
-    <div className="bg-white p-8 rounded-3xl border-2 border-dashed border-border-subtle flex flex-col items-center justify-center text-center group hover:border-primary/20 transition-all duration-500">
+    <div className="bg-surface p-8 rounded-3xl border-2 border-dashed border-border-subtle flex flex-col items-center justify-center text-center group hover:border-primary/20 transition-all duration-500">
       <div className="h-16 w-16 rounded-full bg-background flex items-center justify-center text-muted mb-5 group-hover:scale-110 transition-transform duration-500">
         <LuTrendingUp size={32} className="group-hover:text-primary transition-colors" />
       </div>

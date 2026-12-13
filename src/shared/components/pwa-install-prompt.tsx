@@ -87,7 +87,7 @@ export function PwaInstallPrompt() {
     <div
       role="dialog"
       aria-label="Install Placely App"
-      className={`fixed ${bottomOffset} inset-x-3 z-50 md:hidden rounded-2xl border border-border-subtle bg-card/95 backdrop-blur-md p-3.5 shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-300`}
+      className={`fixed ${bottomOffset} inset-x-3 z-50 md:hidden rounded-2xl border border-border-subtle bg-surface/95 backdrop-blur-md p-3.5 shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-300`}
     >
       <div className="flex items-start gap-3">
         <img

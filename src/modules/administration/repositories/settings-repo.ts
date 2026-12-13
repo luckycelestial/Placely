@@ -10,7 +10,7 @@ export async function findSettingByKey<T>(key: string): Promise<T | null> {
     });
     return (row?.settingValueJson as T | undefined) ?? null;
   } catch (error) {
-    console.warn(`Error fetching setting key ${key}:`, error);
+    console.warn("Error fetching setting key:", key, error);
     return null;
   }
 }

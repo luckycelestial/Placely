@@ -38,11 +38,12 @@ test.describe("E2E P0-E Privacy, Terms, Consent, Export & Erasure", () => {
     await expect(page.getByText(/Privacy, Consent & Data Lifecycle/i)).toBeVisible();
 
     // Accept Privacy Policy & Terms of Service explicitly
+    await expect(page.getByText(/Pending Acknowledgement/i)).toHaveCount(2);
     await page.getByRole("button", { name: /accept privacy policy/i }).click();
-    await expect(page.getByText(/privacy_notice/i).first()).toBeVisible();
+    await expect(page.getByText(/Pending Acknowledgement/i)).toHaveCount(1);
 
     await page.getByRole("button", { name: /accept terms/i }).click();
-    await expect(page.getByText(/terms_of_service/i).first()).toBeVisible();
+    await expect(page.getByText(/Pending Acknowledgement/i)).toHaveCount(0);
 
     // Trigger JSON export download
     const [download] = await Promise.all([

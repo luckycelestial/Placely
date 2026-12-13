@@ -119,7 +119,7 @@ export async function enqueueJob<T extends BackgroundJobType>(
 
     return mapJobToSnake(created);
   } catch (error: unknown) {
-    console.error(`[Queue Error] Failed to enqueue job ${jobType}:`, error);
+    console.error("[Queue Error] Failed to enqueue job:", jobType, error);
     const msg = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to enqueue background job: ${msg}`);
   }
@@ -531,7 +531,7 @@ export async function executeJob(job: {
     return { success: true, jobId: job.id };
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
-    console.error(`[Queue Runner] Job ${job.id} failed:`, errorMsg);
+    console.error("[Queue Runner] Job failed:", job.id, errorMsg);
 
     const isExhausted = job.attempts >= job.max_attempts;
     const backoffSeconds = Math.min(3600, 30 * Math.pow(2, Math.max(0, job.attempts - 1)));

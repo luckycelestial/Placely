@@ -30,7 +30,7 @@ export async function getSettingByKey<T>(key: string, defaultValue: T): Promise<
     }
     return defaultValue;
   } catch (e) {
-    console.error(`Error fetching setting key ${key}:`, e);
+    console.error("Error fetching setting key:", key, e);
     return defaultValue;
   }
 }

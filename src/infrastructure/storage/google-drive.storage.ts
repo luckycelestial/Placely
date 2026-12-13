@@ -188,7 +188,7 @@ export async function replaceStudentFile(params: {
       params.driveOverride,
       params.configOverride
     ).catch((err) => {
-      console.warn(`[GoogleDrive] Non-fatal cleanup failure for old file '${params.oldDriveFileId}':`, err);
+      console.warn("[GoogleDrive] Non-fatal cleanup failure for old file:", params.oldDriveFileId, err);
     });
   }
 

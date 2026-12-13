@@ -374,7 +374,7 @@ export async function bulkUploadResults(resultsData: Record<string, any>[]) {
         active_arrears: updated.activeArrears,
       };
     } catch (error) {
-      console.error(`Error updating student ${regNo}:`, error);
+      console.error("Error updating student:", regNo, error);
       return null;
     }
   });

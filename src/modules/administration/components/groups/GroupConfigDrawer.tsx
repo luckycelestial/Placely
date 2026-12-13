@@ -65,7 +65,7 @@ export function GroupConfigDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="group-config-title"
-        className="fixed inset-y-0 right-0 max-w-md w-full bg-white border-l border-border-subtle shadow-2xl z-50 flex flex-col p-6 overflow-y-auto animate-in slide-in-from-right duration-300"
+        className="fixed inset-y-0 right-0 max-w-md w-full bg-surface border-l border-border-subtle shadow-2xl z-50 flex flex-col p-6 overflow-y-auto animate-in slide-in-from-right duration-300"
       >
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-border-subtle/50 pb-4 mb-6">
@@ -197,7 +197,7 @@ export function GroupConfigDrawer({
                           <button
                             type="button"
                             onClick={() => onSetConfirmDeleteOption(null)}
-                            className="text-[9px] font-bold text-muted hover:text-foreground bg-white px-2.5 py-1 rounded border border-border-subtle cursor-pointer"
+                            className="text-[9px] font-bold text-muted hover:text-foreground bg-surface px-2.5 py-1 rounded border border-border-subtle cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -248,7 +248,7 @@ export function GroupConfigDrawer({
                   <button
                     type="button"
                     onClick={() => onSetConfirmDeleteGroupId(null)}
-                    className="flex-1 bg-white border border-border-subtle text-muted hover:text-foreground rounded-xl py-2.5 text-xs font-black uppercase tracking-widest cursor-pointer text-center"
+                    className="flex-1 bg-surface border border-border-subtle text-muted hover:text-foreground rounded-xl py-2.5 text-xs font-black uppercase tracking-widest cursor-pointer text-center"
                   >
                     Cancel
                   </button>

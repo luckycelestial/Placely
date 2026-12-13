@@ -11,6 +11,8 @@ import {
   LuCircleCheck,
   LuInfo,
   LuPalette,
+  LuSun,
+  LuMoon,
   LuSettings,
   LuLogOut,
   LuUser,
@@ -98,6 +100,12 @@ export function AppHeader({ role, studentId, onSignOut }: AppHeaderProps) {
     if (typeof window === "undefined") return "facebook";
     return localStorage.getItem("placely_theme") === "red" ? "red" : "facebook";
   });
+  const [colorMode, setColorMode] = useState<"light" | "dark">(() => {
+    if (typeof window === "undefined") return "light";
+    const saved = localStorage.getItem("placely_mode");
+    if (saved === "dark" || saved === "light") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,6 +125,17 @@ export function AppHeader({ role, studentId, onSignOut }: AppHeaderProps) {
     try {
       localStorage.setItem("placely_theme", next);
       document.documentElement.dataset.theme = next;
+    } catch {
+      // Ignore storage errors
+    }
+  };
+  const toggleColorMode = () => {
+    const next = colorMode === "dark" ? "light" : "dark";
+    setColorMode(next);
+    try {
+      localStorage.setItem("placely_mode", next);
+      document.documentElement.dataset.mode = next;
+      document.documentElement.classList.toggle("dark", next === "dark");
     } catch {
       // Ignore storage errors
     }
@@ -286,16 +305,32 @@ export function AppHeader({ role, studentId, onSignOut }: AppHeaderProps) {
 
         <div className="flex items-center gap-2">
           {mounted && (
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={`Switch to ${theme === "facebook" ? "Placely Red" : "Facebook Blue"} theme`}
-              aria-label="Switch color theme"
-              className="flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-[11px] font-bold text-foreground hover:border-primary hover:text-primary transition-colors cursor-pointer"
-            >
-              <LuPalette size={14} className="text-primary" />
-              <span className="hidden sm:inline">{theme === "facebook" ? "Blue" : "Red"}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={toggleColorMode}
+                title={colorMode === "dark" ? "Switch to Light mode" : "Switch to Dark mode"}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 sm:w-auto items-center justify-center gap-1.5 rounded-full border border-border-subtle bg-surface sm:px-3 text-[11px] font-bold text-foreground hover:border-primary hover:text-primary transition-colors cursor-pointer"
+              >
+                {colorMode === "dark" ? (
+                  <LuSun size={14} className="text-amber-400" />
+                ) : (
+                  <LuMoon size={14} className="text-primary" />
+                )}
+                <span className="hidden sm:inline">{colorMode === "dark" ? "Light" : "Dark"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={`Switch to ${theme === "facebook" ? "Placely Red" : "Facebook Blue"} theme`}
+                aria-label="Switch color theme"
+                className="flex h-9 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-[11px] font-bold text-foreground hover:border-primary hover:text-primary transition-colors cursor-pointer"
+              >
+                <LuPalette size={14} className="text-primary" />
+                <span className="hidden sm:inline">{theme === "facebook" ? "Blue" : "Red"}</span>
+              </button>
+            </>
           )}
           <div className="relative" ref={notificationContainerRef}>
             <button
