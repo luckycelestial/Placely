@@ -67,6 +67,15 @@ test("parseSeceStudentEmail parses lateral entry 'l' prefix emails (+3 graduatio
     department: "IT",
     isLateralEntry: true,
   });
+
+  assert.deepEqual(parseSeceStudentEmail("pavithran.pn2025aids@sece.ac.in"), {
+    email: "pavithran.pn2025aids@sece.ac.in",
+    name: "Pavithran P N",
+    joiningYear: 2025,
+    graduationYear: 2029,
+    department: "AI&DS",
+    isLateralEntry: false,
+  });
 });
 
 test("parseSeceStudentEmail handles non-student or non-SECE emails safely", () => {

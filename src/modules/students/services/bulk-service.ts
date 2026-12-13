@@ -127,12 +127,123 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
 
   if (studentsPayload.length === 0) return [];
 
-  const createdStudents = await prisma.student.createManyAndReturn({
-    data: studentsPayload,
+  const userIds = Array.from(new Set(studentsPayload.map((s) => s.userId)));
+  const regNos = Array.from(new Set(studentsPayload.map((s) => s.registerNumber)));
+  const collegeEmails = Array.from(
+    new Set(studentsPayload.map((s) => s.collegeEmail?.toLowerCase()).filter(Boolean) as string[])
+  );
+
+  const existingStudents = await prisma.student.findMany({
+    where: {
+      deletedAt: null,
+      OR: [
+        { userId: { in: userIds } },
+        { registerNumber: { in: regNos } },
+        ...(collegeEmails.length > 0 ? [{ collegeEmail: { in: collegeEmails } }] : []),
+      ],
+    },
+    select: { id: true, userId: true, registerNumber: true, collegeEmail: true },
   });
 
+  const existingByUserId = new Map<string, (typeof existingStudents)[number]>();
+  const existingByRegNo = new Map<string, (typeof existingStudents)[number]>();
+  const existingByEmail = new Map<string, (typeof existingStudents)[number]>();
+  for (const st of existingStudents) {
+    if (st.userId) existingByUserId.set(st.userId, st);
+    existingByRegNo.set(st.registerNumber, st);
+    if (st.collegeEmail) existingByEmail.set(st.collegeEmail.toLowerCase(), st);
+  }
+
+  const toCreate: typeof studentsPayload = [];
+  const upsertedStudents: Array<{
+    id: string;
+    userId: string | null;
+    name: string | null;
+    registerNumber: string;
+    rollNumber: string | null;
+    department: string;
+    year: number;
+    section: string | null;
+    placementStatus: string;
+    collegeEmail: string | null;
+    cgpa: Prisma.Decimal | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }> = [];
+
+  for (const payload of studentsPayload) {
+    const match =
+      existingByUserId.get(payload.userId) ??
+      (payload.collegeEmail ? existingByEmail.get(payload.collegeEmail.toLowerCase()) : undefined) ??
+      existingByRegNo.get(payload.registerNumber);
+
+    if (match) {
+      const updated = await prisma.student.update({
+        where: { id: match.id },
+        data: {
+          userId: payload.userId,
+          registerNumber: payload.registerNumber,
+          rollNumber: payload.rollNumber ?? undefined,
+          name: payload.name ?? undefined,
+          department: payload.department,
+          year: payload.year,
+          section: payload.section ?? undefined,
+          collegeEmail: payload.collegeEmail ?? undefined,
+          personalEmail: payload.personalEmail ?? undefined,
+          phone: payload.phone ?? undefined,
+          gender: payload.gender ?? undefined,
+          dateOfBirth: payload.dateOfBirth ?? undefined,
+          address: payload.address ?? undefined,
+          permanentAddress: payload.permanentAddress ?? undefined,
+          city: payload.city ?? undefined,
+          state: payload.state ?? undefined,
+          pincode: payload.pincode ?? undefined,
+          cgpa: payload.cgpa ?? undefined,
+          tenthScore: payload.tenthScore ?? undefined,
+          twelfthScore: payload.twelfthScore ?? undefined,
+          diplomaScore: payload.diplomaScore ?? undefined,
+          activeArrears: payload.activeArrears,
+          historyOfBacklogs: payload.historyOfBacklogs,
+          ...(payload.semesterCgpa !== undefined ? { semesterCgpa: payload.semesterCgpa } : {}),
+        },
+        select: {
+          id: true,
+          userId: true,
+          name: true,
+          registerNumber: true,
+          rollNumber: true,
+          department: true,
+          year: true,
+          section: true,
+          placementStatus: true,
+          collegeEmail: true,
+          cgpa: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      if (payload.name) {
+        await prisma.user.update({
+          where: { id: payload.userId },
+          data: { name: payload.name },
+        });
+      }
+      upsertedStudents.push(updated);
+    } else {
+      toCreate.push(payload);
+    }
+  }
+
+  const createdStudents =
+    toCreate.length > 0
+      ? await prisma.student.createManyAndReturn({
+          data: toCreate,
+        })
+      : [];
+
+  const allStudents = [...upsertedStudents, ...createdStudents];
   const studentMap = new Map<string, string>();
-  createdStudents.forEach((s) => studentMap.set(s.registerNumber, s.id));
+  allStudents.forEach((s) => studentMap.set(s.registerNumber, s.id));
 
   const profilesPayload = processedStudents
     .map((s) => {
@@ -166,13 +277,40 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
 
   if (profilesPayload.length > 0) {
     try {
-      await prisma.studentProfile.createMany({ data: profilesPayload });
+      const existingProfiles = await prisma.studentProfile.findMany({
+        where: { studentId: { in: profilesPayload.map((p) => p.studentId) } },
+        select: { id: true, studentId: true },
+      });
+      const profileByStudentId = new Map(existingProfiles.map((p) => [p.studentId, p.id]));
+      const profilesToCreate = profilesPayload.filter((p) => !profileByStudentId.has(p.studentId));
+      const profilesToUpdate = profilesPayload.filter((p) => profileByStudentId.has(p.studentId));
+
+      if (profilesToCreate.length > 0) {
+        await prisma.studentProfile.createMany({ data: profilesToCreate });
+      }
+      for (const prof of profilesToUpdate) {
+        const profileId = profileByStudentId.get(prof.studentId)!;
+        await prisma.studentProfile.update({
+          where: { id: profileId },
+          data: {
+            linkedinUrl: prof.linkedinUrl ?? undefined,
+            githubUrl: prof.githubUrl ?? undefined,
+            portfolioUrl: prof.portfolioUrl ?? undefined,
+            resumeUrl: prof.resumeUrl ?? undefined,
+            placementInterest: prof.placementInterest ?? undefined,
+            workModePreference: prof.workModePreference ?? undefined,
+            ...(prof.preferredRoles !== undefined ? { preferredRoles: prof.preferredRoles } : {}),
+            ...(prof.preferredLocations !== undefined ? { preferredLocations: prof.preferredLocations } : {}),
+            ...(prof.specializations !== undefined ? { specializations: prof.specializations } : {}),
+          },
+        });
+      }
     } catch (profilesError) {
-      console.error('Error inserting student profiles in bulkCreateStudents:', profilesError);
+      console.error('Error upserting student profiles in bulkCreateStudents:', profilesError);
     }
   }
 
-  return createdStudents.map((s) => ({
+  return allStudents.map((s) => ({
     id: s.id,
     user_id: s.userId,
     name: s.name,

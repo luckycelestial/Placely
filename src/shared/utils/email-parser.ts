@@ -18,11 +18,18 @@ const DEPT_ALIAS_MAP: Record<string, string> = {
 const SECE_STUDENT_EMAIL_RE = /^([a-z][a-z0-9._-]*?)(20\d{2})(l?)([a-z]{2,4})@sece\.ac\.in$/i;
 
 function formatNameParts(rawLocalName: string): string {
-  return rawLocalName
+  const parts = rawLocalName
     .split(/[._-]+/)
     .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .filter(Boolean);
+
+  return parts
+    .map((part, idx) => {
+      if (idx > 0 && part.length <= 3) {
+        return part.toUpperCase().split("").join(" ");
+      }
+      return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
+    })
     .join(" ");
 }
 
