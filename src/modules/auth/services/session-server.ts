@@ -218,7 +218,7 @@ export function applyAuthCookiesToResponse(
   return res;
 }
 
-async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email">): Promise<AuthenticatedUser> {
+export async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email">): Promise<AuthenticatedUser | null> {
   let dbUser =
     (await findUserById(user.id)) ??
     (user.email ? await findUserByEmail(user.email) : null);
@@ -236,12 +236,15 @@ async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email"
   }
 
   if (dbUser?.status && dbUser.status !== "active") {
-    return {
-      id: dbUser.id,
-      email: user.email || dbUser.email,
-      role: "guest",
-      studentId: undefined,
-    };
+    if (dbUser.status === "deactivated" || dbUser.status === "erased") {
+      return {
+        id: dbUser.id,
+        email: user.email || dbUser.email,
+        role: "guest",
+        studentId: undefined,
+      };
+    }
+    return null;
   }
 
   const resolvedRole = mapDbRoleToUserRole(dbUser?.role);
@@ -343,7 +346,8 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
     try {
       const fastUser = await verifyAccessTokenFast(bearerToken);
       if (fastUser) {
-        return { authUser: await resolveDbUserIdentity(fastUser) };
+        const authUser = await resolveDbUserIdentity(fastUser);
+        return { authUser };
       }
       if (fastUser === undefined) {
         const {
@@ -351,7 +355,8 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
           error,
         } = await serverDb.auth.getUser(bearerToken);
         if (!error && user) {
-          return { authUser: await resolveDbUserIdentity(user) };
+          const authUser = await resolveDbUserIdentity(user);
+          return { authUser };
         }
       }
       return { authUser: null };
@@ -371,7 +376,11 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
     try {
       const fastUser = await verifyAccessTokenFast(accessToken);
       if (fastUser) {
-        return { authUser: await resolveDbUserIdentity(fastUser) };
+        const authUser = await resolveDbUserIdentity(fastUser);
+        if (!authUser) {
+          return { authUser: null, clearCookies: true };
+        }
+        return { authUser };
       }
       if (fastUser === undefined) {
         const {
@@ -379,7 +388,11 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
           error,
         } = await serverDb.auth.getUser(accessToken);
         if (!error && user) {
-          return { authUser: await resolveDbUserIdentity(user) };
+          const authUser = await resolveDbUserIdentity(user);
+          if (!authUser) {
+            return { authUser: null, clearCookies: true };
+          }
+          return { authUser };
         }
       }
     } catch {
@@ -392,6 +405,9 @@ export async function resolveRequestAuth(req: Request): Promise<ResolvedRequestA
     const refreshed = await refreshSupabaseSession(refreshToken);
     if (refreshed) {
       const authUser = await resolveDbUserIdentity(refreshed.user);
+      if (!authUser) {
+        return { authUser: null, clearCookies: true };
+      }
       return {
         authUser,
         refreshedSession: {

@@ -36,7 +36,7 @@ export function ExportDropdown({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 rounded-xl bg-surface border border-border-subtle px-4 py-2 text-sm font-bold shadow-sm hover:bg-background transition-colors cursor-pointer text-foreground"
+        className="flex items-center gap-2 rounded-xl bg-surface border border-border-subtle px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold shadow-sm hover:bg-background transition-colors cursor-pointer text-foreground shrink-0"
       >
         <LuDownload size={16} />
         <span>{buttonText}</span>
@@ -46,7 +46,7 @@ export function ExportDropdown({
         <div
           className={`absolute ${
             align === "right" ? "right-0" : "left-0"
-          } mt-2 w-48 rounded-2xl bg-surface border border-border-subtle shadow-xl z-50 py-2 animate-in fade-in slide-in-from-top-2 duration-150`}
+          } mt-2 w-44 sm:w-48 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface border border-border-subtle shadow-xl z-50 py-2 animate-in fade-in slide-in-from-top-2 duration-150`}
         >
           <button
             type="button"

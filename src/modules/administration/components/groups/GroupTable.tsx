@@ -291,10 +291,113 @@ export function GroupTable({
         )}
 
         {/* Main Table Grid */}
-        <div className="px-6 pb-6">
+        <div className="px-4 sm:px-6 pb-6">
           {filteredStudents.length > 0 ? (
             <>
-              <div className="overflow-x-auto border border-border-subtle rounded-2xl bg-background/30">
+              {/* Mobile Card List */}
+              <div className="md:hidden space-y-3">
+                {paginatedStudents.map((s) => {
+                  const selections = getStudentSelectionsInGroup(s, activeGroup);
+                  const isChecked = selectedStudentIds.includes(s.id);
+
+                  return (
+                    <div
+                      key={s.id}
+                      className={cn(
+                        "p-4 rounded-2xl border border-border-subtle bg-background/40 space-y-3",
+                        isChecked && "border-primary/40 bg-primary/[0.02]"
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => onToggleStudentSelection(s.id)}
+                            aria-label={`Select student ${s.name}`}
+                            className="rounded text-primary border-border-subtle focus:ring-primary h-5 w-5 shrink-0 cursor-pointer"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm text-foreground truncate">{s.name}</p>
+                            <p className="text-[11px] text-muted font-mono truncate">{s.regNo} • {s.dept || "N/A"}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={selections.length === 0 || isUpdatingMember === s.id}
+                          onClick={() => onClearStudentOptions(s.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-red-200/60 bg-red-50/60 text-red-600 text-[10px] font-bold uppercase disabled:opacity-30 disabled:pointer-events-none shrink-0"
+                        >
+                          <LuTrash2 size={12} />
+                          <span>Unassign</span>
+                        </button>
+                      </div>
+
+                      <div className="pt-1">
+                        {activeGroup.type === "student_selectable" ? (
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            {selections.map((sel) => (
+                              <span
+                                key={sel}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-primary/5 border border-primary/10 text-[11px] font-bold text-primary rounded-lg"
+                              >
+                                {sel}
+                                <button
+                                  type="button"
+                                  disabled={isUpdatingMember === s.id}
+                                  onClick={() => onAssignOptionToStudent(s.id, activeGroup, sel, 'remove')}
+                                  className="text-primary/60 hover:text-primary p-0.5"
+                                >
+                                  <LuX size={12} />
+                                </button>
+                              </span>
+                            ))}
+                            {groupOptions.filter(o => !selections.includes(o)).length > 0 && (
+                              <select
+                                disabled={isUpdatingMember === s.id}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val) {
+                                    onAssignOptionToStudent(s.id, activeGroup, val, 'add');
+                                    e.target.value = "";
+                                  }
+                                }}
+                                className="text-xs bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 font-bold cursor-pointer focus:outline-none"
+                              >
+                                <option value="">+ Add Option</option>
+                                {groupOptions.filter(o => !selections.includes(o)).map(o => (
+                                  <option key={o} value={o}>{o}</option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        ) : (
+                          <SearchableSelect
+                            options={[
+                              { value: "", label: "Unassigned" },
+                              ...groupOptions.map(o => ({ value: o, label: o }))
+                            ]}
+                            value={selections[0] || ""}
+                            placeholder="Unassigned"
+                            disabled={isUpdatingMember === s.id}
+                            onChange={(val) => {
+                              if (val) {
+                                onAssignOptionToStudent(s.id, activeGroup, val, 'set');
+                              } else {
+                                onAssignOptionToStudent(s.id, activeGroup, "", 'remove');
+                              }
+                            }}
+                            className="w-full"
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto border border-border-subtle rounded-2xl bg-background/30">
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-border-subtle bg-surface/50 text-[10px] font-black uppercase tracking-wider text-muted select-none">

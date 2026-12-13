@@ -437,24 +437,24 @@ function ATSTrackerContent() {
     (endDate ? 1 : 0);
 
   return (
-    <div className="space-y-4 h-[calc(100vh-184px)] md:h-[calc(100vh-112px)] flex flex-col relative -mt-3">
+    <div className="space-y-4 min-h-[60dvh] md:h-[calc(100vh-112px)] flex flex-col relative -mt-1 md:-mt-3 w-full max-w-full min-w-0">
       {/* Top Bar Controls (Equal Shape & Heights, Extended Width, Pushed Up) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0 w-full">
+      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0 w-full min-w-0">
         <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0 w-full sm:min-w-[280px]">
           {/* Standalone Search Bar with Search Icon */}
-          <div className="relative flex-1 min-w-[200px] sm:max-w-sm">
+          <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
             <LuSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={14} />
             <input
               type="text"
               placeholder="Search by name, register number, or skills..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-9 rounded-lg border border-border-subtle bg-surface pl-9 pr-3 text-xs font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+              className="w-full h-10 md:h-9 rounded-lg border border-border-subtle bg-surface pl-9 pr-3 text-xs font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
             />
           </div>
 
           {/* Expanded Drive Dropdown Box (Fills Middle Gap) */}
-          <div className="flex-1 min-w-[200px] sm:min-w-[260px]">
+          <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[260px]">
             <SearchableSelect
               options={[
                 { value: "All Drives", label: "All Drives" },
@@ -643,7 +643,7 @@ function ATSTrackerContent() {
       )}
 
       {/* Kanban board */}
-      <div className="flex-1 overflow-x-auto pb-4 no-scrollbar">
+      <div className="flex-1 w-full max-w-full min-w-0 overflow-x-auto pb-4 no-scrollbar">
         {filteredApps.length === 0 && !loading ? (
           <div className="h-full flex items-center justify-center">
             <div className="py-12 px-8 text-center max-w-md bg-surface border border-border-subtle rounded-3xl shadow-sm space-y-4 my-auto">

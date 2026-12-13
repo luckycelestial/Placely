@@ -22,8 +22,8 @@ export function AppShell({ role, children, onSignOut, studentId }: AppShellProps
       </a>
       <AppSidebar role={role} onSignOut={onSignOut} />
       <div className="flex flex-1 flex-col min-w-0 md:min-h-0 md:overflow-hidden">
-        <AppHeader role={role} studentId={studentId} />
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 pb-24 md:overflow-y-auto md:overflow-x-hidden md:p-6 md:pb-6 scroll-smooth focus:outline-none">
+        <AppHeader role={role} studentId={studentId} onSignOut={onSignOut} />
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 overflow-x-clip p-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:overflow-y-auto md:overflow-x-hidden md:p-6 md:pb-6 scroll-smooth focus:outline-none">
           <div className="mx-auto max-w-7xl animate-in fade-in slide-in-from-bottom-4 duration-500">
             {children}
           </div>

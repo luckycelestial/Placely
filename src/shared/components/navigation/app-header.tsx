@@ -11,6 +11,9 @@ import {
   LuCircleCheck,
   LuInfo,
   LuPalette,
+  LuSettings,
+  LuLogOut,
+  LuUser,
 } from "react-icons/lu";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -72,9 +75,10 @@ interface HeaderStudentProfile {
 interface AppHeaderProps {
   role: PortalRole;
   studentId?: string;
+  onSignOut?: () => Promise<unknown>;
 }
 
-export function AppHeader({ role, studentId }: AppHeaderProps) {
+export function AppHeader({ role, studentId, onSignOut }: AppHeaderProps) {
   const pathname = usePathname();
   const isAdmin = role === "admin";
   const navItems = isAdmin ? ADMIN_NAV_ITEMS : STUDENT_NAV_ITEMS;
@@ -84,6 +88,7 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
 
   const [student, setStudent] = useState<HeaderStudentProfile | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<HeaderNotification | null>(null);
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +97,18 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
     if (typeof window === "undefined") return "facebook";
     return localStorage.getItem("placely_theme") === "red" ? "red" : "facebook";
   });
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setIsAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [isAccountMenuOpen]);
 
   const toggleTheme = () => {
     const next = theme === "facebook" ? "red" : "facebook";
@@ -229,17 +246,22 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
   return (
     <header
       suppressHydrationWarning
-      className="sticky top-0 z-40 flex h-16 w-full items-center justify-between bg-background/80 backdrop-blur-md px-4 sm:px-6 md:px-12 border-b border-border-subtle/50"
+      className="sticky top-0 z-40 flex h-14 md:h-16 w-full items-center justify-between bg-background/85 backdrop-blur-md px-3 sm:px-6 md:px-12 border-b border-border-subtle/50"
     >
       {/* Mobile Logo */}
-      <div className="flex items-center gap-1 md:hidden">
-        <Link href={homeHref} className="flex items-center gap-2">
-          <div className="h-10 w-10 flex items-center justify-center overflow-hidden">
+      <div className="flex items-center gap-1 md:hidden min-w-0">
+        <Link href={homeHref} className="flex items-center gap-2 min-w-0">
+          <div className="h-9 w-9 shrink-0 flex items-center justify-center overflow-hidden">
             <img src="/placely.png" alt="Placely" className="h-full w-full object-contain" />
           </div>
-          <span className="font-display text-lg font-black tracking-tight uppercase">
-            {isAdmin ? "Placely Admin" : "Placely"}
+          <span className="font-display text-base sm:text-lg font-black tracking-tight uppercase truncate">
+            Placely
           </span>
+          {isAdmin && (
+            <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-primary shrink-0">
+              Admin
+            </span>
+          )}
         </Link>
       </div>
 
@@ -287,7 +309,7 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
             </button>
 
             {isNotificationsOpen && (
-              <div className="absolute right-0 mt-3 w-[450px] max-w-[calc(100vw-2rem)] max-h-[580px] flex flex-col bg-surface border border-border-subtle rounded-3xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
+              <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-auto sm:mt-3 sm:w-[450px] max-h-[75dvh] sm:max-h-[580px] flex flex-col bg-surface border border-border-subtle rounded-3xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-3 duration-200">
                   <div className="px-6 py-4 border-b border-border-subtle bg-background/30 flex items-center justify-between">
                     <div>
                       <h3 className="font-display text-sm font-black tracking-tight text-foreground">
@@ -386,29 +408,85 @@ export function AppHeader({ role, studentId }: AppHeaderProps) {
             )}
           </div>
 
-          {isAdmin ? (
-            <div className="flex items-center gap-3 ml-2 pl-4 border-l border-border-subtle">
-              <div className="text-right hidden sm:block">
-                <p className="text-xs font-black uppercase tracking-tight leading-none text-foreground">Admin User</p>
-                <p className="text-[10px] font-bold text-amber-600 dark:text-[#fab82b] uppercase mt-1">Admin</p>
+          <div className="relative" ref={accountMenuRef}>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                aria-label="Account menu"
+                className="flex items-center gap-3 ml-1 sm:ml-2 pl-2.5 sm:pl-4 border-l border-border-subtle md:cursor-default cursor-pointer"
+              >
+                <div className="text-right hidden sm:block">
+                  <p className="text-xs font-black uppercase tracking-tight leading-none text-foreground">Admin User</p>
+                  <p className="text-[10px] font-bold text-amber-600 dark:text-[#fab82b] uppercase mt-1">Admin</p>
+                </div>
+                <div className="h-9 w-9 rounded-full bg-[#fab82b] border border-[#f5b72b] text-[#091838] flex items-center justify-center font-display text-xs font-black tracking-wider shadow-md hover:bg-[#e6a619] transition-all select-none">
+                  AU
+                </div>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+                aria-label="Account menu"
+                className="flex items-center gap-3 ml-1 sm:ml-2 pl-2.5 sm:pl-4 border-l border-border-subtle md:cursor-default cursor-pointer"
+              >
+                <div className="text-right hidden sm:block">
+                  <p className="text-xs font-black uppercase tracking-tight leading-none text-foreground">
+                    {studentDisplayName}
+                  </p>
+                  <p className="text-[10px] font-bold text-primary uppercase mt-1">Student</p>
+                </div>
+                <div className="h-9 w-9 md:h-10 md:w-10 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center font-display text-sm font-bold text-primary overflow-hidden uppercase">
+                  {studentInitial}
+                </div>
+              </button>
+            )}
+
+            {isAccountMenuOpen && (
+              <div className="md:hidden fixed right-3 top-16 w-56 rounded-2xl bg-surface border border-border-subtle shadow-2xl z-50 py-2 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="px-4 py-2.5 border-b border-border-subtle">
+                  <p className="text-xs font-black uppercase tracking-tight text-foreground truncate">
+                    {isAdmin ? "Admin User" : studentDisplayName}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase text-primary mt-0.5">
+                    {isAdmin ? "Staff / Admin" : "Student"}
+                  </p>
+                </div>
+                {!isAdmin && (
+                  <Link
+                    href="/profile"
+                    onClick={() => setIsAccountMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-3 text-xs font-bold text-foreground hover:bg-background"
+                  >
+                    <LuUser size={15} className="text-primary" />
+                    My Profile
+                  </Link>
+                )}
+                <Link
+                  href={isAdmin ? "/admin/settings" : "/settings"}
+                  onClick={() => setIsAccountMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-3 text-xs font-bold text-foreground hover:bg-background"
+                >
+                  <LuSettings size={15} className="text-muted" />
+                  Settings
+                </Link>
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsAccountMenuOpen(false);
+                      await onSignOut();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-4 py-3 text-xs font-bold text-red-600 hover:bg-red-50/50 text-left cursor-pointer border-t border-border-subtle"
+                  >
+                    <LuLogOut size={15} />
+                    Sign Out
+                  </button>
+                )}
               </div>
-              <div className="h-9 w-9 rounded-full bg-[#fab82b] border border-[#f5b72b] text-[#091838] flex items-center justify-center font-display text-xs font-black tracking-wider shadow-md hover:bg-[#e6a619] transition-all select-none cursor-pointer">
-                AU
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 ml-2 pl-4 border-l border-border-subtle">
-              <div className="text-right hidden sm:block">
-                <p className="text-xs font-black uppercase tracking-tight leading-none text-foreground">
-                  {studentDisplayName}
-                </p>
-                <p className="text-[10px] font-bold text-primary uppercase mt-1">Student</p>
-              </div>
-              <div className="h-10 w-10 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center font-display text-sm font-bold text-primary overflow-hidden uppercase">
-                {studentInitial}
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 

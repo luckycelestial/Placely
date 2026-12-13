@@ -495,7 +495,7 @@ export default function DocumentsCenterPage() {
       <section className="flex flex-col gap-4">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-8">
           <div>
-            <h2 className="font-display text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
+            <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
               Documents <span className="text-primary">Center.</span>
             </h2>
             <p className="font-sans text-base sm:text-xl font-medium text-muted max-w-2xl leading-relaxed mt-2">
@@ -543,7 +543,7 @@ export default function DocumentsCenterPage() {
       )}
 
       {/* Tabs and Actions */}
-      <div className="flex flex-col md:flex-row gap-6 items-center justify-between sticky -top-4 md:-top-6 z-30 bg-background/95 backdrop-blur-md py-2.5 mb-8">
+      <div className="flex flex-col md:flex-row gap-4 sm:gap-6 items-center justify-between md:sticky md:-top-6 z-30 bg-background/95 backdrop-blur-md py-2.5 mb-6 sm:mb-8">
         <div className="flex items-center gap-2 overflow-x-auto pb-1.5 w-full md:w-auto no-scrollbar">
           {["All", "Required", "Optional"].map((tab) => (
             <button

@@ -171,7 +171,12 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
     },
     setOfferJoiningDate: {
       role: "authenticated",
-      ownership: (user, args) => isPrivilegedStaffRole(user.role) || args[0] === user.studentId,
+      ownership: (user, args) =>
+        isPrivilegedStaffRole(user.role) || (user.role === "student" && Boolean(user.studentId) && args[0] === user.studentId),
+      sanitizeArgs: (user, args) => {
+        if (isPrivilegedStaffRole(user.role)) return args;
+        return [user.studentId, args[1], args[2], args[3], args[4], args[5]];
+      },
     },
     getStudentProfile: {
       role: "authenticated",
@@ -458,7 +463,8 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
       },
     },
     getMyErasureRequests: {
-      role: "authenticated",
+      role: "public",
+      ownership: (user) => Boolean(user.id && user.id !== "anonymous"),
       sanitizeArgs: (user) => [user.id],
     },
     getAdminErasureRequests: { role: "staff" },
@@ -505,7 +511,8 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
 }
 
 export function checkPolicyRole(policyRole: RoleRequirement, userRole: AuthenticatedUser["role"]): boolean {
-  if (policyRole === "public" || policyRole === "authenticated") return true;
+  if (policyRole === "public") return true;
+  if (policyRole === "authenticated") return userRole !== "guest";
   if (policyRole === "admin") return userRole === "admin";
   if (policyRole === "staff") return isPrivilegedStaffRole(userRole);
   if (policyRole === "student") return userRole === "student" || isPrivilegedStaffRole(userRole);

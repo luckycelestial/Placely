@@ -26,20 +26,21 @@ export async function syncStudentsFromSheet(
 
 async function upsertStudentProfileFields(
   studentId: string,
-  profileUpdates: Omit<Prisma.StudentProfileUncheckedCreateInput, 'studentId'>
+  profileUpdates: Omit<Prisma.StudentProfileUncheckedCreateInput, 'studentId'>,
+  tx: Prisma.TransactionClient = prisma
 ) {
-  const existing = await prisma.studentProfile.findFirst({
+  const existing = await tx.studentProfile.findFirst({
     where: { studentId },
     select: { id: true },
   });
 
   if (existing) {
-    await prisma.studentProfile.update({
+    await tx.studentProfile.update({
       where: { id: existing.id },
       data: { ...profileUpdates, updatedAt: new Date() },
     });
   } else {
-    await prisma.studentProfile.create({
+    await tx.studentProfile.create({
       data: {
         ...profileUpdates,
         studentId,
@@ -47,6 +48,12 @@ async function upsertStudentProfileFields(
       },
     });
   }
+}
+
+function parseFiniteFloat(val: unknown): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const parsed = Number.parseFloat(String(val));
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function parseSpecializations(raw: unknown): Prisma.InputJsonValue {
@@ -64,26 +71,27 @@ function parseSpecializations(raw: unknown): Prisma.InputJsonValue {
 }
 
 export async function syncStudentRow(studentId: string, updatedFields: Record<string, any>) {
-  const student = await prisma.student.findUnique({
-    where: { id: studentId },
-    select: { userId: true },
-  });
-
-  if (!student) {
-    throw new Error('Student not found');
-  }
-
-  const userUpdates: Prisma.UserUpdateInput = {};
-  if ('name' in updatedFields) userUpdates.name = updatedFields.name;
-  if ('email' in updatedFields) userUpdates.email = updatedFields.email;
-  if ('phone' in updatedFields) userUpdates.phone = updatedFields.phone;
-
-  if (Object.keys(userUpdates).length > 0 && student.userId) {
-    await prisma.user.update({
-      where: { id: student.userId },
-      data: userUpdates,
+  return prisma.$transaction(async (tx) => {
+    const student = await tx.student.findFirst({
+      where: { id: studentId, deletedAt: null },
+      select: { userId: true },
     });
-  }
+
+    if (!student) {
+      throw new AppError('Student not found', 404, 'STUDENT_NOT_FOUND');
+    }
+
+    const userUpdates: Prisma.UserUpdateInput = {};
+    if ('name' in updatedFields) userUpdates.name = updatedFields.name;
+    if ('email' in updatedFields) userUpdates.email = updatedFields.email;
+    if ('phone' in updatedFields) userUpdates.phone = updatedFields.phone;
+
+    if (Object.keys(userUpdates).length > 0 && student.userId) {
+      await tx.user.update({
+        where: { id: student.userId },
+        data: userUpdates,
+      });
+    }
 
   const studentUpdates: Prisma.StudentUpdateInput = {};
   if ('name' in updatedFields) studentUpdates.name = updatedFields.name;
@@ -149,12 +157,12 @@ export async function syncStudentRow(studentId: string, updatedFields: Record<st
   }
   if ('phone' in updatedFields) studentUpdates.phone = updatedFields.phone;
 
-  if (Object.keys(studentUpdates).length > 0) {
-    await prisma.student.update({
-      where: { id: studentId },
-      data: { ...studentUpdates, updatedAt: new Date() },
-    });
-  }
+    if (Object.keys(studentUpdates).length > 0) {
+      await tx.student.update({
+        where: { id: studentId },
+        data: { ...studentUpdates, updatedAt: new Date() },
+      });
+    }
 
   const profileUpdates: Omit<Prisma.StudentProfileUncheckedCreateInput, 'studentId'> = {};
   let hasProfileChanges = false;
@@ -184,11 +192,12 @@ export async function syncStudentRow(studentId: string, updatedFields: Record<st
     hasProfileChanges = true;
   }
 
-  if (hasProfileChanges) {
-    await upsertStudentProfileFields(studentId, profileUpdates);
-  }
+    if (hasProfileChanges) {
+      await upsertStudentProfileFields(studentId, profileUpdates, tx);
+    }
 
-  return { id: studentId, success: true };
+    return { id: studentId, success: true };
+  });
 }
 
 export async function updateStudentVerification(studentId: string, status: 'verified' | 'pending' | 'rejected') {
@@ -272,22 +281,27 @@ export async function updateStudentProfile(
     ? profileData
     : sanitizeStudentProfilePayload(profileData);
 
-  const studentRecord = await prisma.student.findUnique({
-    where: { id: studentId },
-    select: { userId: true },
-  });
-
-  const userUpdates: Prisma.UserUpdateInput = {};
-  if (effectiveData.name) userUpdates.name = effectiveData.name;
-  if (effectiveData.email || effectiveData.college_email) {
-    userUpdates.email = String(effectiveData.email || effectiveData.college_email).trim().toLowerCase();
-  }
-  if (Object.keys(userUpdates).length > 0 && studentRecord?.userId) {
-    await prisma.user.update({
-      where: { id: studentRecord.userId },
-      data: userUpdates,
+  return prisma.$transaction(async (tx) => {
+    const studentRecord = await tx.student.findFirst({
+      where: { id: studentId, deletedAt: null },
+      select: { userId: true },
     });
-  }
+
+    if (!studentRecord) {
+      throw new AppError('Student not found.', 404, 'STUDENT_NOT_FOUND');
+    }
+
+    const userUpdates: Prisma.UserUpdateInput = {};
+    if (effectiveData.name) userUpdates.name = effectiveData.name;
+    if (effectiveData.email || effectiveData.college_email) {
+      userUpdates.email = String(effectiveData.email || effectiveData.college_email).trim().toLowerCase();
+    }
+    if (Object.keys(userUpdates).length > 0 && studentRecord.userId) {
+      await tx.user.update({
+        where: { id: studentRecord.userId },
+        data: userUpdates,
+      });
+    }
 
   const studentUpdates: Prisma.StudentUpdateInput = {};
   if (effectiveData.name) studentUpdates.name = effectiveData.name;
@@ -308,16 +322,19 @@ export async function updateStudentProfile(
     studentUpdates.registerNumber = effectiveData.register_number || effectiveData.regNo;
   }
 
-  if (effectiveData.cgpa !== undefined) studentUpdates.cgpa = parseFloat(String(effectiveData.cgpa));
-  if (effectiveData.tenth_score !== undefined) {
-    studentUpdates.tenthScore = parseFloat(String(effectiveData.tenth_score)) || null;
-  }
-  if (effectiveData.twelfth_score !== undefined) {
-    studentUpdates.twelfthScore = parseFloat(String(effectiveData.twelfth_score)) || null;
-  }
-  if (effectiveData.diploma_score !== undefined) {
-    studentUpdates.diplomaScore = effectiveData.diploma_score ? parseFloat(String(effectiveData.diploma_score)) : null;
-  }
+    if (effectiveData.cgpa !== undefined) {
+      const parsedCgpa = parseFiniteFloat(effectiveData.cgpa);
+      if (parsedCgpa !== null) studentUpdates.cgpa = parsedCgpa;
+    }
+    if (effectiveData.tenth_score !== undefined) {
+      studentUpdates.tenthScore = parseFiniteFloat(effectiveData.tenth_score);
+    }
+    if (effectiveData.twelfth_score !== undefined) {
+      studentUpdates.twelfthScore = parseFiniteFloat(effectiveData.twelfth_score);
+    }
+    if (effectiveData.diploma_score !== undefined) {
+      studentUpdates.diplomaScore = parseFiniteFloat(effectiveData.diploma_score);
+    }
   if (effectiveData.active_arrears !== undefined) {
     studentUpdates.activeArrears = parseInt(String(effectiveData.active_arrears), 10) || 0;
   }
@@ -351,12 +368,12 @@ export async function updateStudentProfile(
   }
   if (effectiveData.phone !== undefined) studentUpdates.phone = effectiveData.phone;
 
-  if (Object.keys(studentUpdates).length > 0) {
-    await prisma.student.update({
-      where: { id: studentId },
-      data: { ...studentUpdates, updatedAt: new Date() },
-    });
-  }
+    if (Object.keys(studentUpdates).length > 0) {
+      await tx.student.update({
+        where: { id: studentId },
+        data: { ...studentUpdates, updatedAt: new Date() },
+      });
+    }
 
   const profileUpdates: Omit<Prisma.StudentProfileUncheckedCreateInput, 'studentId'> = {};
   let hasProfileChanges = false;
@@ -407,17 +424,19 @@ export async function updateStudentProfile(
     hasProfileChanges = true;
   }
 
-  if (hasProfileChanges) {
-    await upsertStudentProfileFields(studentId, profileUpdates);
-  }
+    if (hasProfileChanges) {
+      await upsertStudentProfileFields(studentId, profileUpdates, tx);
+    }
 
-  return { success: true };
+    return { success: true };
+  });
 }
 
 export async function updateProfilePicture(userId: string, avatarUrl: string) {
+  const safeAvatarUrl = sanitizeProfileUrl(avatarUrl);
   await prisma.user.update({
     where: { id: userId },
-    data: { avatarUrl },
+    data: { avatarUrl: safeAvatarUrl },
   });
-  return { id: userId, avatar_url: avatarUrl };
+  return { id: userId, avatar_url: safeAvatarUrl };
 }

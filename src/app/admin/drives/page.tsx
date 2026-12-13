@@ -447,11 +447,11 @@ export default function DrivesPage() {
           <h1 className="text-2xl font-black tracking-tight">Placement Management</h1>
           <p className="text-muted text-sm font-medium">Manage recruitment cycles, companies, and student eligibility.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button 
             onClick={() => setShowPastDrives(!showPastDrives)}
             className={cn(
-              "flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-bold shadow-sm transition-all",
+              "flex items-center gap-2 rounded-xl border px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold shadow-sm transition-all",
               showPastDrives 
                 ? "bg-primary text-white border-primary" 
                 : "bg-surface border-border-subtle hover:bg-background"
@@ -466,7 +466,7 @@ export default function DrivesPage() {
           />
           <button 
             onClick={handleCreate}
-            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white shadow-tactile hover:bg-primary-dark transition-all"
+            className="flex items-center gap-2 rounded-xl bg-primary px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold text-white shadow-tactile hover:bg-primary-dark transition-all"
           >
             <LuPlus size={18} />
             Create New {activeTab.slice(0, -1)}
@@ -475,13 +475,13 @@ export default function DrivesPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 bg-background p-1 rounded-2xl w-fit border border-border-subtle">
+      <div className="flex items-center gap-1 bg-background p-1 rounded-2xl w-full sm:w-fit overflow-x-auto no-scrollbar border border-border-subtle">
         {TABS.map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "px-6 py-2 text-sm font-bold rounded-xl transition-all",
+              "px-4 sm:px-6 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all shrink-0 whitespace-nowrap",
               activeTab === tab 
                 ? "bg-surface text-primary shadow-sm" 
                 : "text-muted hover:text-foreground"
@@ -530,8 +530,8 @@ export default function DrivesPage() {
         </div>
         {/* Batch Filter Dropdown */}
         {activeTab === "Drives" && (
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="w-[180px]">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+            <div className="w-full sm:w-[180px]">
               <SearchableSelect 
                 options={batchYears.map(batch => ({ 
                   value: batch, 
@@ -567,22 +567,22 @@ export default function DrivesPage() {
                     <LuX size={14} />
                   </button>
 
-                  <div className="p-8">
-                    <div className="flex items-start justify-between mb-8">
-                      <div className="flex items-center gap-5">
+                  <div className="p-5 sm:p-8">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6 sm:mb-8">
+                      <div className="flex items-center gap-4 sm:gap-5 min-w-0">
                         <div className="group-hover:scale-105 transition-transform shrink-0">
-                          <CompanyLogo name={drive.company} size={64} rounded="rounded-[22px]" />
+                          <CompanyLogo name={drive.company} size={56} rounded="rounded-[20px]" />
                         </div>
-                        <div>
-                          <h3 className="font-black text-xl leading-tight group-hover:text-primary transition-colors">{drive.role}</h3>
-                          <div className="flex items-center gap-2.5 mt-1.5">
+                        <div className="min-w-0">
+                          <h3 className="font-black text-lg sm:text-xl leading-tight group-hover:text-primary transition-colors break-words">{drive.role}</h3>
+                          <div className="flex flex-wrap items-center gap-2 mt-1.5">
                             <span className="text-sm font-bold text-foreground/70">{drive.company}</span>
                             <span className="h-1.5 w-1.5 rounded-full bg-border-subtle"></span>
                             <span className="text-[10px] font-black uppercase tracking-[0.15em] text-muted">{drive.type}</span>
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {drive.batch && (
                           <div className="px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest bg-primary/10 text-primary border border-primary/20 shadow-sm">
                             Batch {drive.batch}

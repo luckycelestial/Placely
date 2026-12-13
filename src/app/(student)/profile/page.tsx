@@ -115,11 +115,12 @@ export default function ProfilePage() {
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("File is too large. Please select an image under 2MB.");
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error("File is too large. Please select an image under 15MB.");
       return;
     }
 
+    const toastId = toast.loading("Uploading profile photo...");
     try {
       const userId = student.user_id || student.users?.id;
       if (!userId) throw new Error("User ID not found in profile data");
@@ -129,6 +130,7 @@ export default function ProfilePage() {
     } catch (error: any) {
       toast.error(`Failed to update profile picture: ${error.message || "Unknown error"}`);
     } finally {
+      toast.dismiss(toastId);
       if (e.target) e.target.value = "";
     }
   };

@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import type { BackgroundJob, Prisma } from "@prisma/client";
 import { prisma } from "@/infrastructure/database/prisma";
 import { logStructured, sanitizeErrorForLog } from "@/shared/observability/logger";
@@ -126,6 +127,9 @@ export async function enqueueJob<T extends BackgroundJobType>(
 
 /**
  * Non-blocking trigger to wake up the Cloudflare Worker or local background processor.
+ * Uses Next.js `after()` when inside a request scope so serverless runtimes (e.g. Vercel)
+ * keep the function alive until the wakeup request completes, with a direct-fetch fallback
+ * outside request scopes. The 15-minute Worker cron remains the durable fallback.
  */
 function triggerAsyncWorkerWakeup() {
   const workerUrl =
@@ -137,17 +141,24 @@ function triggerAsyncWorkerWakeup() {
     return;
   }
 
-  fetch(workerUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${secretKey}`,
-    },
-    body: JSON.stringify({ trigger: "job_enqueued", timestamp: Date.now() }),
-    signal: AbortSignal.timeout(4000),
-  }).catch((err) => {
-    console.log(`[Queue Wakeup]: Worker notified (${err?.message || "async dispatched"})`);
-  });
+  const dispatchWakeup = () =>
+    fetch(workerUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${secretKey}`,
+      },
+      body: JSON.stringify({ trigger: "job_enqueued", timestamp: Date.now() }),
+      signal: AbortSignal.timeout(4000),
+    }).catch((err) => {
+      console.log(`[Queue Wakeup]: Worker notified (${err?.message || "async dispatched"})`);
+    });
+
+  try {
+    after(dispatchWakeup);
+  } catch {
+    void dispatchWakeup();
+  }
 }
 
 /**

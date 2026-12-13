@@ -428,6 +428,8 @@ export async function updateApplicationOutcome(id: string, ctc: string) {
 
 export async function findAllOffersWithDetails() {
   const rows = await prisma.offer.findMany({
+    where: { deletedAt: null },
+    orderBy: { createdAt: 'desc' },
     include: {
       student: {
         select: {
@@ -520,7 +522,8 @@ export async function findStudentOffers(studentId: string) {
   if (!studentId || studentId.trim() === '') return [];
   try {
     const rows = await prisma.offer.findMany({
-      where: { studentId },
+      where: { studentId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
     });
     return rows.map(mapOfferToSnake);
   } catch {
@@ -551,29 +554,41 @@ export async function findOfferIdForStudentDrive(studentId: string, driveId: str
 export async function upsertOfferJoiningDateRecord(
   studentId: string,
   driveId: string,
-  companyId: string,
-  roleTitle: string,
-  packageCtc: string,
+  _companyId: string,
+  _roleTitle: string,
+  _packageCtc: string,
   joiningDate: string
 ) {
   const parsedJoinedAt = joiningDate ? new Date(joiningDate) : null;
-  await prisma.offer.upsert({
+  if (!parsedJoinedAt || Number.isNaN(parsedJoinedAt.getTime())) {
+    throw new AppError('Invalid joining date.', 400, 'VALIDATION_ERROR');
+  }
+
+  const existing = await prisma.offer.findUnique({
     where: {
       studentId_driveId: { studentId, driveId },
     },
-    update: {
+    select: {
+      id: true,
+      deletedAt: true,
+      offerStatus: true,
+      acceptanceStatus: true,
+    },
+  });
+
+  if (!existing || existing.deletedAt) {
+    throw new AppError('Offer record not found for joining date update.', 404, 'OFFER_NOT_FOUND');
+  }
+
+  if (existing.offerStatus === 'revoked' || existing.acceptanceStatus === 'declined') {
+    throw new AppError('Cannot set joining date on a revoked or declined offer.', 409, 'INVALID_OFFER_STATE');
+  }
+
+  await prisma.offer.update({
+    where: { id: existing.id },
+    data: {
       joinedAt: parsedJoinedAt,
       updatedAt: new Date(),
-    },
-    create: {
-      studentId,
-      driveId,
-      companyId,
-      roleTitle,
-      packageCtc: parseNumericCtc(packageCtc, 0),
-      joinedAt: parsedJoinedAt,
-      acceptanceStatus: 'pending',
-      offerStatus: 'offered',
     },
   });
 
@@ -587,11 +602,11 @@ export async function findStudentApplicationAndOfferStats(studentId: string) {
   try {
     const [apps, offers] = await Promise.all([
       prisma.application.findMany({
-        where: { studentId },
+        where: { studentId, deletedAt: null },
         select: { status: true },
       }),
       prisma.offer.findMany({
-        where: { studentId },
+        where: { studentId, deletedAt: null, offerStatus: { not: 'revoked' } },
         select: { id: true, acceptanceStatus: true },
       }),
     ]);
@@ -612,14 +627,14 @@ export async function bulkInsertOffersWithCompanyResolution(offersData: BulkOffe
   const driveTitles = Array.from(new Set(offersData.map((o) => o.driveTitle).filter((d): d is string => Boolean(d))));
 
   const students = await prisma.student.findMany({
-    where: { registerNumber: { in: regNos } },
+    where: { registerNumber: { in: regNos }, deletedAt: null },
     select: { id: true, registerNumber: true },
   });
   const studentMap = new Map<string, string>();
   students.forEach((s) => studentMap.set(s.registerNumber, s.id));
 
   const companies = await prisma.company.findMany({
-    where: { name: { in: companyNames } },
+    where: { name: { in: companyNames }, deletedAt: null },
     select: { id: true, name: true },
   });
   const companyMap = new Map<string, string>();
@@ -637,7 +652,7 @@ export async function bulkInsertOffersWithCompanyResolution(offersData: BulkOffe
   const driveMap = new Map<string, string>();
   if (driveTitles.length > 0) {
     const drives = await prisma.jobDrive.findMany({
-      where: { title: { in: driveTitles } },
+      where: { title: { in: driveTitles }, deletedAt: null },
       select: { id: true, title: true },
     });
     drives.forEach((d) => driveMap.set(d.title, d.id));
@@ -693,7 +708,8 @@ export async function bulkInsertOffersWithCompanyResolution(offersData: BulkOffe
 export async function findPendingApprovals() {
   try {
     const rows = await prisma.offer.findMany({
-      where: { acceptanceStatus: 'pending' },
+      where: { acceptanceStatus: 'pending', deletedAt: null, offerStatus: { not: 'revoked' } },
+      orderBy: { createdAt: 'desc' },
       take: 4,
       select: {
         id: true,

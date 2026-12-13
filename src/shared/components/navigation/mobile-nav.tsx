@@ -14,7 +14,7 @@ export function MobileNav({ role }: { role: PortalRole }) {
     <nav
       suppressHydrationWarning
       aria-label="Mobile Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 flex h-16 items-center gap-1 overflow-x-auto no-scrollbar border-t border-border-subtle bg-surface/95 backdrop-blur-md px-2 md:hidden"
+      className="fixed bottom-0 left-0 right-0 z-50 flex min-h-[64px] pb-[env(safe-area-inset-bottom)] items-center gap-1 overflow-x-auto no-scrollbar border-t border-border-subtle bg-surface/95 backdrop-blur-md px-2 pt-1 md:hidden"
     >
       {navItems.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -23,7 +23,7 @@ export function MobileNav({ role }: { role: PortalRole }) {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex shrink-0 min-w-[68px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-semibold transition-colors",
+              "flex shrink-0 min-w-[68px] min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[10px] font-semibold transition-colors",
               isActive ? "bg-primary/10 text-primary" : "text-muted hover:text-foreground"
             )}
           >

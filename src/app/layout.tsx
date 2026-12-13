@@ -1,25 +1,45 @@
-import type { Metadata } from "next";
-import { Inter, Bricolage_Grotesque } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
+  weight: "100 900",
   display: "swap",
 });
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque-latin.woff2",
   variable: "--font-bricolage",
+  weight: "200 800",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "Placely | Placement Portal",
   description: "Manage your placement journey with ease.",
+  applicationName: "Placely",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Placely",
+  },
+  icons: {
+    icon: "/icons/icon-192x192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#ef4444",
 };
 
 import { Toaster } from "sonner";
 import { ThemeSync } from "@/shared/components/theme-sync";
+import { PwaRegister } from "@/shared/components/pwa-register";
 
 export default function RootLayout({
   children,
@@ -30,6 +50,7 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${bricolage.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased" suppressHydrationWarning>
         <ThemeSync />
+        <PwaRegister />
         {children}
         <Toaster position="top-right" richColors closeButton />
       </body>

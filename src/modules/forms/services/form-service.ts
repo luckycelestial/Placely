@@ -411,7 +411,7 @@ export async function listFormResponses(
   const page = Math.max(1, options?.page ?? 1);
   const limit = Math.min(100, Math.max(1, options?.limit ?? 25));
 
-  const studentWhere: Prisma.StudentWhereInput = {};
+  const studentWhere: Prisma.StudentWhereInput = { deletedAt: null };
   if (options?.department?.trim()) {
     studentWhere.department = options.department.trim();
   }
@@ -429,7 +429,7 @@ export async function listFormResponses(
 
   const where: Prisma.FormResponseWhereInput = {
     formId,
-    ...(Object.keys(studentWhere).length > 0 ? { student: studentWhere } : {}),
+    student: studentWhere,
   };
 
   const [totalFiltered, totalAll, responses] = await Promise.all([
@@ -495,7 +495,7 @@ export async function getFormResponsesForExport(
   options?: { search?: string; department?: string; year?: number }
 ) {
   const form = await getAdminFormById(formId);
-  const studentWhere: Prisma.StudentWhereInput = {};
+  const studentWhere: Prisma.StudentWhereInput = { deletedAt: null };
   if (options?.department?.trim()) studentWhere.department = options.department.trim();
   if (options?.year !== undefined && Number.isFinite(options.year)) studentWhere.year = options.year;
   if (options?.search?.trim()) {
@@ -509,7 +509,7 @@ export async function getFormResponsesForExport(
 
   const where: Prisma.FormResponseWhereInput = {
     formId,
-    ...(Object.keys(studentWhere).length > 0 ? { student: studentWhere } : {}),
+    student: studentWhere,
   };
 
   // Stream in batches of 500 via cursor to avoid holding huge raw payloads unnecessarily

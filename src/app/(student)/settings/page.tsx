@@ -110,9 +110,9 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-10 pt-2 pb-10 px-4 max-w-[1000px] mx-auto">
-      <section className="flex flex-col gap-4">
-        <h2 className="font-display text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
+    <div className="space-y-8 sm:space-y-10 pt-2 pb-10 px-0 sm:px-4 max-w-[1000px] mx-auto">
+      <section className="flex flex-col gap-3 sm:gap-4">
+        <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
           System <span className="text-primary">Settings.</span>
         </h2>
         <p className="font-sans text-base sm:text-xl font-medium text-muted max-w-2xl leading-relaxed">

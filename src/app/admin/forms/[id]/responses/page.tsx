@@ -236,7 +236,41 @@ export default function AdminFormResponsesPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="md:hidden divide-y divide-border-subtle">
+              {data.responses.map((resp) => (
+                <div
+                  key={resp.id}
+                  onClick={() => setSelectedResponse(resp)}
+                  className="p-4 flex items-center justify-between gap-3 active:bg-background/60 cursor-pointer"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-bold text-sm text-foreground truncate">
+                      {resp.student.name || "Unnamed Student"}
+                    </p>
+                    <p className="text-[11px] font-mono text-muted truncate">
+                      {resp.student.registerNumber} • {resp.student.department}
+                    </p>
+                    <p className="text-[10px] text-muted">
+                      {new Date(resp.submittedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedResponse(resp);
+                    }}
+                    className="btn-outline py-2 px-3 min-h-[40px] text-xs inline-flex shrink-0"
+                  >
+                    <LuEye size={14} />
+                    View
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-background border-b border-border-subtle text-muted uppercase tracking-wider">
                 <tr>
@@ -278,6 +312,7 @@ export default function AdminFormResponsesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
         {data && data.totalPages > 1 && (

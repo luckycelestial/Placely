@@ -40,6 +40,7 @@ function mapProjectToSnake(p: StudentProject) {
 
 export async function findStudentDirectory(limit: number) {
   const students = await prisma.student.findMany({
+    where: { deletedAt: null },
     take: limit,
     orderBy: { registerNumber: 'asc' },
     select: {

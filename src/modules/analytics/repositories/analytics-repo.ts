@@ -4,12 +4,13 @@ import { prisma } from '@/infrastructure/database/prisma';
 export async function findDashboardCountsAndOffers() {
   const [studentsCount, companiesCount, drivesCount, offersTotalCount, placedCount, offersRows] =
     await Promise.all([
-      prisma.student.count(),
-      prisma.company.count(),
-      prisma.jobDrive.count(),
-      prisma.offer.count(),
-      prisma.student.count({ where: { placementStatus: 'placed' } }),
+      prisma.student.count({ where: { deletedAt: null } }),
+      prisma.company.count({ where: { deletedAt: null } }),
+      prisma.jobDrive.count({ where: { deletedAt: null } }),
+      prisma.offer.count({ where: { deletedAt: null, offerStatus: { not: 'revoked' } } }),
+      prisma.student.count({ where: { deletedAt: null, placementStatus: 'placed' } }),
       prisma.offer.findMany({
+        where: { deletedAt: null, offerStatus: { not: 'revoked' } },
         select: { packageCtc: true },
         orderBy: { createdAt: 'desc' },
         take: 5000,
@@ -31,10 +32,10 @@ export async function findDashboardCountsAndOffers() {
 export async function findStudentDashboardAppsAndOffers(studentId: string) {
   const [apps, offersCount] = await Promise.all([
     prisma.application.findMany({
-      where: { studentId },
+      where: { studentId, deletedAt: null },
       select: { id: true, status: true },
     }),
-    prisma.offer.count({ where: { studentId } }),
+    prisma.offer.count({ where: { studentId, deletedAt: null, offerStatus: { not: 'revoked' } } }),
   ]);
 
   return [
@@ -45,7 +46,10 @@ export async function findStudentDashboardAppsAndOffers(studentId: string) {
 
 export async function findApplicationStatuses(driveId?: string) {
   return prisma.application.findMany({
-    where: driveId && driveId !== 'All' ? { driveId } : undefined,
+    where: {
+      deletedAt: null,
+      ...(driveId && driveId !== 'All' ? { driveId } : {}),
+    },
     select: { status: true },
     orderBy: { appliedAt: 'desc' },
     take: 5000,
@@ -62,12 +66,16 @@ export async function findReportFunnelAndOffers() {
     interviewedCount,
     offeredCount,
   ] = await Promise.all([
-    prisma.student.count(),
-    prisma.student.count({ where: { placementStatus: 'placed' } }),
-    prisma.offer.findMany({ select: { packageCtc: true } }),
-    prisma.application.count(),
+    prisma.student.count({ where: { deletedAt: null } }),
+    prisma.student.count({ where: { deletedAt: null, placementStatus: 'placed' } }),
+    prisma.offer.findMany({
+      where: { deletedAt: null, offerStatus: { not: 'revoked' } },
+      select: { packageCtc: true },
+    }),
+    prisma.application.count({ where: { deletedAt: null } }),
     prisma.application.count({
       where: {
+        deletedAt: null,
         status: {
           in: [
             'Shortlisted',
@@ -86,6 +94,7 @@ export async function findReportFunnelAndOffers() {
     }),
     prisma.application.count({
       where: {
+        deletedAt: null,
         status: {
           in: ['In Review', 'Selected', 'Offered', 'Accepted', 'Joined', 'interviewing', 'in_progress', 'offered'],
         },
@@ -93,6 +102,7 @@ export async function findReportFunnelAndOffers() {
     }),
     prisma.application.count({
       where: {
+        deletedAt: null,
         status: { in: ['Offered', 'Accepted', 'Joined', 'offered'] },
       },
     }),
@@ -112,6 +122,7 @@ export async function findReportFunnelAndOffers() {
 
 export async function findOfferTrendRows() {
   const rows = await prisma.offer.findMany({
+    where: { deletedAt: null, offerStatus: { not: 'revoked' } },
     select: { createdAt: true, packageCtc: true },
   });
   return rows.map((o) => ({
@@ -122,6 +133,7 @@ export async function findOfferTrendRows() {
 
 export async function findStudentDeptStatusRows() {
   const rows = await prisma.student.findMany({
+    where: { deletedAt: null },
     select: { department: true, placementStatus: true },
   });
   return rows.map((s) => ({
@@ -132,6 +144,7 @@ export async function findStudentDeptStatusRows() {
 
 export async function findOfferWithCompanyRows() {
   const rows = await prisma.offer.findMany({
+    where: { deletedAt: null, offerStatus: { not: 'revoked' } },
     select: {
       packageCtc: true,
       company: {
@@ -147,6 +160,7 @@ export async function findOfferWithCompanyRows() {
 
 export async function findStudentYearStatusRows() {
   const rows = await prisma.student.findMany({
+    where: { deletedAt: null },
     select: { year: true, placementStatus: true },
   });
   return rows.map((s) => ({
@@ -157,6 +171,7 @@ export async function findStudentYearStatusRows() {
 
 export async function findCrossAnalyticsOffers() {
   const rows = await prisma.offer.findMany({
+    where: { deletedAt: null, offerStatus: { not: 'revoked' } },
     select: {
       packageCtc: true,
       createdAt: true,
@@ -176,8 +191,8 @@ export async function findCrossAnalyticsOffers() {
 }
 
 export async function findStudentReportRecord(studentId: string) {
-  const s = await prisma.student.findUnique({
-    where: { id: studentId },
+  const s = await prisma.student.findFirst({
+    where: { id: studentId, deletedAt: null },
     include: {
       user: { select: { name: true, email: true } },
       profiles: true,
@@ -248,7 +263,7 @@ export async function findLeaderboardDataset(options?: {
       select: { studentId: true },
     }),
     prisma.offer.findMany({
-      where: { studentId: { in: studentIds } },
+      where: { studentId: { in: studentIds }, deletedAt: null, offerStatus: { not: 'revoked' } },
       select: { studentId: true, acceptanceStatus: true },
     }),
     prisma.application.findMany({

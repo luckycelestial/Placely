@@ -213,19 +213,19 @@ export default function JobDrivesPage() {
     : null;
 
   return (
-    <div className="pt-2 pb-10 px-4 max-w-7xl mx-auto min-h-screen relative">
+    <div className="pt-2 pb-10 px-0 sm:px-4 max-w-7xl mx-auto min-h-screen relative">
       {/* Hero */}
-      <section className="flex flex-col gap-4 mb-10">
-        <h2 className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
+      <section className="flex flex-col gap-3 sm:gap-4 mb-6 sm:mb-10">
+        <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
           Job <span className="text-primary">Drives.</span>
         </h2>
-        <p className="font-sans text-xl font-medium text-muted max-w-2xl leading-relaxed">
+        <p className="font-sans text-sm sm:text-xl font-medium text-muted max-w-2xl leading-relaxed">
           Discover and apply to the most exclusive placement opportunities tailored for your profile.
         </p>
       </section>
 
       {/* Sticky search + category bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between sticky -top-4 md:-top-6 z-30 bg-background/95 backdrop-blur-md py-2.5 mb-8">
+      <div className="flex flex-col md:flex-row gap-4 items-center justify-between md:sticky md:-top-6 z-30 bg-background/95 backdrop-blur-md py-2.5 mb-6 sm:mb-8">
         <div className="relative w-full md:w-96 group">
           <LuSearch
             className="absolute left-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-primary transition-colors"
@@ -246,7 +246,7 @@ export default function JobDrivesPage() {
               key={category}
               onClick={() => setActiveCategory(category)}
               className={cn(
-                "px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap",
+                "px-4 sm:px-5 py-2 min-h-[36px] rounded-full text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap",
                 activeCategory === category
                   ? "bg-primary text-white shadow-tactile scale-105"
                   : "bg-surface border border-border-subtle text-muted hover:border-primary hover:text-primary"

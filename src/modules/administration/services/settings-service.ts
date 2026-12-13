@@ -19,11 +19,7 @@ export async function updateSystemSettings(settings: SystemSettings): Promise<vo
     updated_at: new Date().toISOString(),
   };
 
-  try {
-    await upsertSettingByKey("academic_year_completion", payload);
-  } catch (e) {
-    console.error("Failed to sync settings to Supabase:", e);
-  }
+  await upsertSettingByKey("academic_year_completion", payload);
 }
 
 export async function getSettingByKey<T>(key: string, defaultValue: T): Promise<T> {
@@ -40,9 +36,5 @@ export async function getSettingByKey<T>(key: string, defaultValue: T): Promise<
 }
 
 export async function updateSettingByKey<T>(key: string, value: T): Promise<void> {
-  try {
-    await upsertSettingByKey(key, value);
-  } catch (e) {
-    console.error(`Failed to sync setting ${key} to Supabase:`, e);
-  }
+  await upsertSettingByKey(key, value);
 }

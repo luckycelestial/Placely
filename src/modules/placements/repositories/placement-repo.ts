@@ -34,36 +34,40 @@ export async function deleteCompanyAtomic(companyId: string) {
 }
 
 export async function updateAllDriveStagesAtomic(stages: unknown[]) {
-  const drives = await prisma.jobDrive.findMany({
-    select: { id: true, eligibilityRules: true },
-  });
+  await prisma.$transaction(async (tx) => {
+    const drives = await tx.jobDrive.findMany({
+      where: { deletedAt: null },
+      select: { id: true, eligibilityRules: true },
+    });
 
-  if (drives.length > 0) {
-    await prisma.$transaction(
-      drives.map((drive) => {
-        const currentRules = (drive.eligibilityRules as Record<string, unknown>) || {};
-        const updatedRules = { ...currentRules, stages } as Prisma.InputJsonValue;
-        return prisma.jobDrive.update({
-          where: { id: drive.id },
-          data: { eligibilityRules: updatedRules },
-        });
-      })
-    );
-  }
+    for (const drive of drives) {
+      const currentRules = (drive.eligibilityRules as Record<string, unknown>) || {};
+      const updatedRules = { ...currentRules, stages } as Prisma.InputJsonValue;
+      await tx.jobDrive.update({
+        where: { id: drive.id },
+        data: { eligibilityRules: updatedRules },
+      });
+    }
+  });
   return { success: true };
 }
 
 export async function updateDriveStagesById(driveId: string, stages: unknown[]) {
-  const drive = await prisma.jobDrive.findUnique({
-    where: { id: driveId },
-    select: { eligibilityRules: true },
-  });
-  const currentRules = (drive?.eligibilityRules as Record<string, unknown>) || {};
-  const updatedRules = { ...currentRules, stages } as Prisma.InputJsonValue;
+  await prisma.$transaction(async (tx) => {
+    const drive = await tx.jobDrive.findFirst({
+      where: { id: driveId, deletedAt: null },
+      select: { eligibilityRules: true },
+    });
+    if (!drive) {
+      throw new Error('Drive not found.');
+    }
+    const currentRules = (drive.eligibilityRules as Record<string, unknown>) || {};
+    const updatedRules = { ...currentRules, stages } as Prisma.InputJsonValue;
 
-  await prisma.jobDrive.update({
-    where: { id: driveId },
-    data: { eligibilityRules: updatedRules },
+    await tx.jobDrive.update({
+      where: { id: driveId },
+      data: { eligibilityRules: updatedRules },
+    });
   });
   return { success: true };
 }

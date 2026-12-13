@@ -109,7 +109,7 @@ export default function TenantEntryPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col lg:flex-row font-sans selection:bg-primary/20 text-foreground overflow-x-hidden max-w-full">
       {/* Left Section: Large Brand Hero */}
-      <div className="relative w-full lg:w-[55%] bg-[#0A0A0B] flex flex-col justify-center p-8 lg:p-24 overflow-hidden border-b lg:border-b-0 lg:border-r border-white/5">
+      <div className="order-2 lg:order-1 relative w-full lg:w-[55%] bg-[#0A0A0B] flex flex-col justify-center p-6 sm:p-8 lg:p-24 overflow-hidden border-t lg:border-t-0 lg:border-r border-white/5">
         <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
           <div className="absolute top-[20%] left-[10%] w-[500px] h-[500px] bg-primary/20 rounded-full blur-[140px] animate-pulse" />
           <div className="absolute bottom-[10%] right-[5%] w-[400px] h-[400px] bg-blue-500/10 rounded-full blur-[120px]" />
@@ -119,13 +119,13 @@ export default function TenantEntryPage() {
           />
         </div>
 
-        <div className="relative z-10 space-y-12 max-w-2xl">
-          <div className="space-y-6">
-            <h1 className="text-5xl lg:text-7xl font-black text-white tracking-tighter leading-[0.9] animate-in fade-in slide-in-from-left-6 duration-1000 delay-100">
+        <div className="relative z-10 space-y-6 lg:space-y-12 max-w-2xl">
+          <div className="space-y-4 lg:space-y-6">
+            <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black text-white tracking-tighter leading-[0.95] lg:leading-[0.9] animate-in fade-in slide-in-from-left-6 duration-1000 delay-100">
               The Future of <br />
               <span className="text-primary">Campus Hiring.</span>
             </h1>
-            <p className="text-white/50 text-lg lg:text-xl font-medium max-w-lg leading-relaxed animate-in fade-in slide-in-from-left-8 duration-1000 delay-200">
+            <p className="text-white/50 text-sm sm:text-lg lg:text-xl font-medium max-w-lg leading-relaxed animate-in fade-in slide-in-from-left-8 duration-1000 delay-200">
               Experience a unified placement ecosystem designed for the next generation of talent and recruiters.
             </p>
           </div>
@@ -155,12 +155,12 @@ export default function TenantEntryPage() {
       </div>
 
       {/* Right Section: Login Area */}
-      <div className="w-full lg:w-[45%] flex flex-col justify-center p-6 sm:p-8 lg:p-20 bg-background relative border-t lg:border-t-0 lg:border-l border-border-subtle">
-        <div className="max-w-[420px] mx-auto w-full space-y-8">
-          <div className="space-y-6 flex flex-col items-center text-center">
-            <div className="flex flex-row items-center justify-center gap-4 animate-in fade-in slide-in-from-bottom-8 duration-1000">
-              <img src="/placely.png" alt="Placely Logo" className="h-24 w-24 sm:h-28 sm:w-28 object-contain shrink-0" />
-              <span className="text-5xl sm:text-6xl font-black tracking-tighter text-foreground leading-none">
+      <div className="order-1 lg:order-2 w-full lg:w-[45%] flex flex-col justify-center p-5 sm:p-8 lg:p-20 bg-background relative lg:border-l border-border-subtle">
+        <div className="max-w-[420px] mx-auto w-full space-y-6 sm:space-y-8">
+          <div className="space-y-4 sm:space-y-6 flex flex-col items-center text-center">
+            <div className="flex flex-row items-center justify-center gap-3 sm:gap-4 animate-in fade-in slide-in-from-bottom-8 duration-1000">
+              <img src="/placely.png" alt="Placely Logo" className="h-16 w-16 sm:h-28 sm:w-28 object-contain shrink-0" />
+              <span className="text-4xl sm:text-6xl font-black tracking-tighter text-foreground leading-none">
                 Placely
               </span>
             </div>

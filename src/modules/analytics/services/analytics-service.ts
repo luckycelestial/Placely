@@ -142,12 +142,16 @@ export async function getTrendData() {
     const offers = await findOfferTrendRows();
 
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const monthlyMap: Record<string, { month: string; offers: number; avgCTC: number; ctcSum: number }> = {};
+    const monthlyMap: Record<string, { sortKey: number; month: string; offers: number; avgCTC: number; ctcSum: number }> = {};
 
     offers.forEach((o: { created_at?: string | null; package_ctc?: string | number | null }) => {
       const d = new Date(o.created_at || Date.now());
-      const mKey = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
-      if (!monthlyMap[mKey]) monthlyMap[mKey] = { month: mKey, offers: 0, avgCTC: 0, ctcSum: 0 };
+      const year = d.getUTCFullYear();
+      const monthIdx = d.getUTCMonth();
+      const mKey = `${monthNames[monthIdx]} ${year}`;
+      if (!monthlyMap[mKey]) {
+        monthlyMap[mKey] = { sortKey: year * 100 + monthIdx, month: mKey, offers: 0, avgCTC: 0, ctcSum: 0 };
+      }
       monthlyMap[mKey].offers++;
       const val =
         typeof o.package_ctc === 'number'
@@ -156,12 +160,14 @@ export async function getTrendData() {
       if (!isNaN(val) && val > 0) monthlyMap[mKey].ctcSum += val;
     });
 
-    return Object.values(monthlyMap).map((m) => ({
-      month: m.month,
-      placements: m.offers,
-      offers: m.offers,
-      avgCTC: m.offers > 0 ? parseFloat((m.ctcSum / m.offers).toFixed(1)) : 0,
-    }));
+    return Object.values(monthlyMap)
+      .sort((a, b) => a.sortKey - b.sortKey)
+      .map((m) => ({
+        month: m.month,
+        placements: m.offers,
+        offers: m.offers,
+        avgCTC: m.offers > 0 ? parseFloat((m.ctcSum / m.offers).toFixed(1)) : 0,
+      }));
   } catch (error) {
     console.error('Trend data aggregation failed:', error);
     return [];

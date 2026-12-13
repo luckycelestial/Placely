@@ -642,21 +642,21 @@ export default function ProgressPage() {
   }
 
   return (
-    <div className="space-y-12 pt-2 pb-10 px-4 max-w-7xl mx-auto min-h-screen font-sans">
+    <div className="space-y-8 sm:space-y-12 pt-2 pb-10 px-0 sm:px-4 max-w-7xl mx-auto min-h-screen font-sans">
       {/* Header */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 lg:gap-8">
           <div>
-            <h2 className="font-display text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
+            <h2 className="font-display text-3xl sm:text-5xl md:text-6xl font-black tracking-tighter text-foreground leading-tight">
               My <span className="text-primary">Progress.</span>
             </h2>
-            <p className="font-sans text-xl font-medium text-muted max-w-2xl leading-relaxed mt-2">
+            <p className="font-sans text-sm sm:text-xl font-medium text-muted max-w-2xl leading-relaxed mt-2">
               Track recruitment pipelines, update coding stats, and showcase project portfolios in one centralized
               hub.
             </p>
           </div>
 
-          <div className="flex items-center gap-6 bg-surface border border-border-subtle p-6 rounded-3xl shadow-xl shadow-black/5">
+          <div className="flex flex-wrap items-center justify-around sm:justify-start gap-4 sm:gap-6 bg-surface border border-border-subtle p-4 sm:p-6 rounded-3xl shadow-xl shadow-black/5">
             <div className="flex flex-col items-center px-2">
               <span className="text-3xl font-black text-primary">{String(activeCount).padStart(2, "0")}</span>
               <span className="text-[9px] font-black uppercase tracking-widest text-muted mt-1 font-sans">
@@ -688,7 +688,7 @@ export default function ProgressPage() {
       </section>
 
       {/* Main Tab Navigation */}
-      <div className="flex border-b border-border-subtle gap-8 pt-4">
+      <div className="flex border-b border-border-subtle gap-5 sm:gap-8 pt-2 sm:pt-4 overflow-x-auto no-scrollbar">
         {[
           { id: "drives", label: "Placement Streams", icon: <LuBriefcase size={16} /> },
           { id: "coding", label: "Coding Profile", icon: <LuCode size={16} /> },
@@ -698,7 +698,7 @@ export default function ProgressPage() {
             key={t.id}
             onClick={() => setMainTab(t.id as any)}
             className={cn(
-              "pb-4 text-xs font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+              "pb-4 text-xs font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-all cursor-pointer shrink-0 whitespace-nowrap",
               mainTab === t.id
                 ? "border-primary text-primary"
                 : "border-transparent text-muted hover:text-foreground"

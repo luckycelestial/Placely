@@ -359,21 +359,21 @@ function StudentsPageContent() {
           <h1 className="text-2xl font-black tracking-tight">Students Directory</h1>
           <p className="text-muted text-sm font-medium">Manage and monitor placement readiness across all departments.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ExportDropdown
             onExportExcel={handleExportExcel}
             onExportPDF={handleExportPDF}
           />
           <button 
             onClick={() => setIsBulkModalOpen(true)}
-            className="flex items-center gap-2 rounded-xl bg-surface border border-border-subtle px-4 py-2 text-sm font-bold shadow-sm hover:bg-background transition-colors"
+            className="flex items-center gap-2 rounded-xl bg-surface border border-border-subtle px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold shadow-sm hover:bg-background transition-colors"
           >
             <LuUpload size={16} />
             Bulk Upload
           </button>
           <button 
             onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white shadow-tactile hover:bg-primary-dark transition-all"
+            className="flex items-center gap-2 rounded-xl bg-primary px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold text-white shadow-tactile hover:bg-primary-dark transition-all"
           >
             <LuUserPlus size={16} />
             Add Student

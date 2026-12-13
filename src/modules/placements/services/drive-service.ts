@@ -83,7 +83,7 @@ export async function getDrives(options: {
     ? await getSettingByKey<boolean>('hide_drive_company_identity', false)
     : false;
 
-  const where: Prisma.JobDriveWhereInput = {};
+  const where: Prisma.JobDriveWhereInput = { deletedAt: null };
 
   if (options.status && options.status !== 'All') {
     where.status = options.status.toLowerCase();
@@ -124,7 +124,7 @@ export async function getDrives(options: {
         },
       },
       _count: {
-        select: { applications: true },
+        select: { applications: { where: { deletedAt: null } } },
       },
     },
     orderBy: { createdAt: 'desc' },
@@ -160,7 +160,7 @@ export async function getDrives(options: {
 }
 
 export async function getCompanies(options: { search?: string } = {}) {
-  const where: Prisma.CompanyWhereInput = {};
+  const where: Prisma.CompanyWhereInput = { deletedAt: null };
   if (options.search) {
     where.name = { contains: options.search, mode: 'insensitive' };
   }
@@ -176,6 +176,7 @@ export async function getDistinctBatches(): Promise<string[]> {
   const currentYear = new Date().getFullYear();
   try {
     const rows = await prisma.jobDrive.findMany({
+      where: { deletedAt: null },
       select: { batch: true },
     });
 
@@ -199,6 +200,7 @@ export async function getDistinctDepartments(): Promise<string[]> {
     const [setting, rows] = await Promise.all([
       prisma.setting.findUnique({ where: { settingKey: 'departments' }, select: { settingValueJson: true } }),
       prisma.student.findMany({
+        where: { deletedAt: null },
         select: { department: true },
         distinct: ['department'],
       }),

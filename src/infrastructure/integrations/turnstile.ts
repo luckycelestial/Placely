@@ -4,12 +4,34 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 export const TURNSTILE_PASS_COOKIE = "placely_turnstile_pass";
 export const TURNSTILE_PASS_TTL_SECONDS = 30 * 60; // 30 minutes
 
-const expectedHostnames = new Set(
-  (process.env.TURNSTILE_HOSTNAMES ?? "localhost,127.0.0.1")
-    .split(",")
-    .map((h) => h.trim())
-    .filter(Boolean)
-);
+function getExpectedTurnstileHostnames(): Set<string> {
+  const configured = process.env.TURNSTILE_HOSTNAMES;
+  if (configured !== undefined) {
+    return new Set(
+      configured
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean)
+    );
+  }
+
+  const defaults = new Set<string>(["localhost", "127.0.0.1"]);
+  for (const raw of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+  ]) {
+    if (!raw) continue;
+    try {
+      const normalized = raw.includes("://") ? raw : `https://${raw}`;
+      const hostname = new URL(normalized).hostname;
+      if (hostname) defaults.add(hostname);
+    } catch {
+      // Ignore malformed optional URL env vars
+    }
+  }
+  return defaults;
+}
 
 export interface TurnstileVerifyResult {
   success: boolean;
@@ -39,6 +61,7 @@ export async function verifyTurnstileToken(params: {
     return { success: false, error: "Turnstile secret configuration missing" };
   }
 
+  const expectedHostnames = getExpectedTurnstileHostnames();
   if (expectedHostnames.size === 0) {
     console.error("[Turnstile] TURNSTILE_HOSTNAMES allowlist is empty");
     return { success: false, error: "Turnstile hostname allowlist empty" };

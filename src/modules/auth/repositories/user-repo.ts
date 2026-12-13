@@ -20,6 +20,7 @@ const USER_IDENTITY_SELECT = {
   name: true,
   status: true,
   students: {
+    where: { deletedAt: null },
     select: { id: true },
     take: 1,
   },
@@ -64,7 +65,7 @@ export async function findUserByEmail(email: string): Promise<DbUserRecord | nul
 
 export async function findStudentIdByUserId(userId: string): Promise<string | undefined> {
   const student = await prisma.student.findFirst({
-    where: { userId },
+    where: { userId, deletedAt: null },
     select: { id: true },
   });
   return student?.id;
@@ -93,8 +94,12 @@ export async function provisionSeceStudentAccount(params: {
     return await prisma.$transaction(async (tx) => {
       let dbUser = await tx.user.findUnique({
         where: { email: parsed.email },
-        select: { id: true, email: true, role: true, name: true },
+        select: { id: true, email: true, role: true, name: true, status: true },
       });
+
+      if (dbUser && dbUser.status !== "active") {
+        return null;
+      }
 
       if (!dbUser) {
         dbUser = await tx.user.create({
@@ -105,12 +110,13 @@ export async function provisionSeceStudentAccount(params: {
             role: "student",
             status: "active",
           },
-          select: { id: true, email: true, role: true, name: true },
+          select: { id: true, email: true, role: true, name: true, status: true },
         });
       }
 
       let student = await tx.student.findFirst({
         where: {
+          deletedAt: null,
           OR: [{ userId: dbUser.id }, { collegeEmail: parsed.email }],
         },
         select: { id: true, userId: true },
