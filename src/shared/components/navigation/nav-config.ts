@@ -47,6 +47,11 @@ export const STUDENT_NAV_ITEMS = [
     href: "/forms",
     icon: LuListChecks,
   },
+  {
+    title: "Settings",
+    href: "/settings",
+    icon: LuSettings,
+  },
 ];
 
 export const ADMIN_NAV_ITEMS = [

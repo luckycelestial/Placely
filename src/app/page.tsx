@@ -107,9 +107,9 @@ export default function TenantEntryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col lg:flex-row font-sans selection:bg-primary/20 text-foreground overflow-x-hidden max-w-full">
+    <div className="min-h-dvh lg:min-h-screen bg-background flex flex-col lg:flex-row font-sans selection:bg-primary/20 text-foreground overflow-x-hidden max-w-full">
       {/* Left Section: Large Brand Hero */}
-      <div className="order-2 lg:order-1 relative w-full lg:w-[55%] bg-[#0A0A0B] flex flex-col justify-center p-6 sm:p-8 lg:p-24 overflow-hidden border-t lg:border-t-0 lg:border-r border-white/5">
+      <div className="order-1 relative w-full lg:w-[55%] min-h-[46dvh] lg:min-h-0 bg-[#0A0A0B] flex flex-col justify-center px-6 pt-10 pb-14 sm:p-8 lg:p-24 overflow-hidden lg:border-r border-white/5">
         <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
           <div className="absolute top-[20%] left-[10%] w-[500px] h-[500px] bg-primary/20 rounded-full blur-[140px] animate-pulse" />
           <div className="absolute bottom-[10%] right-[5%] w-[400px] h-[400px] bg-blue-500/10 rounded-full blur-[120px]" />
@@ -119,62 +119,62 @@ export default function TenantEntryPage() {
           />
         </div>
 
-        <div className="relative z-10 space-y-6 lg:space-y-12 max-w-2xl">
-          <div className="space-y-4 lg:space-y-6">
-            <h1 className="text-3xl sm:text-5xl lg:text-7xl font-black text-white tracking-tighter leading-[0.95] lg:leading-[0.9] animate-in fade-in slide-in-from-left-6 duration-1000 delay-100">
+        <div className="relative z-10 space-y-4 lg:space-y-12 max-w-2xl">
+          <div className="space-y-3 lg:space-y-6">
+            <h1 className="text-[2.15rem] sm:text-5xl lg:text-7xl font-black text-white tracking-tighter leading-[0.95] lg:leading-[0.9] animate-in fade-in slide-in-from-left-6 duration-1000 delay-100">
               The Future of <br />
               <span className="text-primary">Campus Hiring.</span>
             </h1>
-            <p className="text-white/50 text-sm sm:text-lg lg:text-xl font-medium max-w-lg leading-relaxed animate-in fade-in slide-in-from-left-8 duration-1000 delay-200">
+            <p className="text-white/60 text-sm sm:text-lg lg:text-xl font-medium max-w-lg leading-relaxed animate-in fade-in slide-in-from-left-8 duration-1000 delay-200">
               Experience a unified placement ecosystem designed for the next generation of talent and recruiters.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 sm:gap-8 animate-in fade-in slide-in-from-left-10 duration-1000 delay-300">
-            <div className="space-y-1">
-              <p className="text-white text-2xl font-black">10k+</p>
-              <p className="text-white/40 text-xs font-bold uppercase tracking-widest">Active Students</p>
+          <div className="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-8 pt-1 sm:pt-0 animate-in fade-in slide-in-from-left-10 duration-1000 delay-300">
+            <div className="space-y-0.5 sm:space-y-1 border-r border-white/10 pr-2 sm:border-r-0 sm:pr-0">
+              <p className="text-white text-xl sm:text-2xl font-black">10k+</p>
+              <p className="text-white/45 text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest">Active Students</p>
             </div>
-            <div className="h-10 w-px bg-white/10" />
-            <div className="space-y-1">
-              <p className="text-white text-2xl font-black">500+</p>
-              <p className="text-white/40 text-xs font-bold uppercase tracking-widest">Global Partners</p>
+            <div className="hidden sm:block h-10 w-px bg-white/10" />
+            <div className="space-y-0.5 sm:space-y-1 border-r border-white/10 pr-2 sm:border-r-0 sm:pr-0">
+              <p className="text-white text-xl sm:text-2xl font-black">500+</p>
+              <p className="text-white/45 text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest">Global Partners</p>
             </div>
-            <div className="h-10 w-px bg-white/10" />
-            <div className="space-y-1">
-              <p className="text-white text-2xl font-black">95%</p>
-              <p className="text-white/40 text-xs font-bold uppercase tracking-widest">Placement Rate</p>
+            <div className="hidden sm:block h-10 w-px bg-white/10" />
+            <div className="space-y-0.5 sm:space-y-1">
+              <p className="text-white text-xl sm:text-2xl font-black">95%</p>
+              <p className="text-white/45 text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest">Placement Rate</p>
             </div>
           </div>
         </div>
 
-        <div className="mt-8 flex items-center gap-3 text-white/30 lg:mt-0 lg:absolute lg:bottom-12 lg:left-24 animate-in fade-in duration-1000 delay-1000">
-          <LuSparkles size={20} />
-          <span className="text-[10px] font-black uppercase tracking-[0.3em]">Precision Orchestrated</span>
+        <div className="mt-4 flex items-center gap-2.5 text-white/35 lg:mt-0 lg:absolute lg:bottom-12 lg:left-24 animate-in fade-in duration-1000 delay-1000">
+          <LuSparkles size={16} className="sm:w-5 sm:h-5" />
+          <span className="text-[10px] font-black uppercase tracking-[0.25em] sm:tracking-[0.3em]">Precision Orchestrated</span>
         </div>
       </div>
 
       {/* Right Section: Login Area */}
-      <div className="order-1 lg:order-2 w-full lg:w-[45%] flex flex-col justify-center p-5 sm:p-8 lg:p-20 bg-background relative lg:border-l border-border-subtle">
-        <div className="max-w-[420px] mx-auto w-full space-y-6 sm:space-y-8">
-          <div className="space-y-4 sm:space-y-6 flex flex-col items-center text-center">
+      <div className="order-2 relative z-20 -mt-5 lg:mt-0 w-full lg:w-[45%] flex-1 lg:flex-none flex flex-col justify-center px-6 pt-6 pb-6 sm:p-8 lg:p-20 bg-background rounded-t-[28px] lg:rounded-none shadow-[0_-12px_32px_rgba(0,0,0,0.18)] lg:shadow-none lg:border-l border-border-subtle">
+        <div className="max-w-[420px] mx-auto w-full space-y-4 sm:space-y-8">
+          <div className="space-y-3 sm:space-y-6 flex flex-col items-center text-center">
             <div className="flex flex-row items-center justify-center gap-3 sm:gap-4 animate-in fade-in slide-in-from-bottom-8 duration-1000">
-              <img src="/placely.png" alt="Placely Logo" className="h-16 w-16 sm:h-28 sm:w-28 object-contain shrink-0" />
+              <img src="/placely.png" alt="Placely Logo" className="h-14 w-14 sm:h-28 sm:w-28 object-contain shrink-0" />
               <span className="text-4xl sm:text-6xl font-black tracking-tighter text-foreground leading-none">
                 Placely
               </span>
             </div>
             <div className="space-y-1">
-              <h2 className="text-base font-bold tracking-tight text-muted">Sign in to your account</h2>
+              <h2 className="text-sm sm:text-base font-bold tracking-tight text-muted">Sign in to your account</h2>
             </div>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             {/* Google Sign-in Button */}
             <button
               onClick={handleGoogleSignIn}
               disabled={isLoggingIn}
-              className="w-full h-14 flex items-center justify-center gap-4 rounded-[20px] bg-white text-slate-800 border border-slate-200 hover:border-slate-300 text-sm font-black uppercase tracking-widest transition-all transform active:scale-[0.98] hover:shadow-md cursor-pointer disabled:opacity-75"
+              className="w-full h-13 sm:h-14 flex items-center justify-center gap-3.5 sm:gap-4 rounded-2xl sm:rounded-[20px] bg-white text-slate-800 border border-slate-200 hover:border-slate-300 shadow-sm text-xs sm:text-sm font-black uppercase tracking-widest transition-all transform active:scale-[0.98] hover:shadow-md cursor-pointer disabled:opacity-75"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
@@ -255,7 +255,7 @@ export default function TenantEntryPage() {
           </div>
         </div>
 
-        <div className="mt-10 lg:mt-0 lg:absolute lg:bottom-6 lg:left-1/2 lg:-translate-x-1/2 text-center space-y-2 w-full lg:w-auto px-2">
+        <div className="mt-7 lg:mt-0 lg:absolute lg:bottom-6 lg:left-1/2 lg:-translate-x-1/2 text-center space-y-1.5 sm:space-y-2 w-full lg:w-auto px-2">
           <div className="flex items-center justify-center gap-4 text-[10px] font-black uppercase tracking-widest text-muted">
             <a href="/privacy" className="hover:text-primary transition-colors">
               Privacy Policy

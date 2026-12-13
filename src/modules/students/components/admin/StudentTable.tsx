@@ -1,15 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { 
   LuArrowUpDown, 
   LuArrowUp, 
-  LuArrowDown, 
-  LuEllipsis, 
-  LuUser, 
-  LuEye 
+  LuArrowDown 
 } from "react-icons/lu";
 import { cn } from "@/shared/utils/cn";
+import { formatPackageLpa } from "@/shared/utils/format-utils";
 import { Sk } from "@/shared/components/ui/skeleton";
 import type { AdminStudent, SortField } from "../../types";
 
@@ -20,7 +17,6 @@ interface StudentTableProps {
   sortField: SortField | null;
   sortDirection: 'asc' | 'desc';
   onSort: (field: SortField) => void;
-  onEditStudent: (student: AdminStudent) => void;
   onViewStudent: (student: AdminStudent) => void;
 }
 
@@ -31,10 +27,8 @@ export function StudentTable({
   sortField,
   sortDirection,
   onSort,
-  onEditStudent,
   onViewStudent,
 }: StudentTableProps) {
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   return (
     <div className="bg-surface rounded-3xl border border-border-subtle shadow-soft overflow-hidden">
@@ -66,24 +60,6 @@ export function StudentTable({
                     <p className="font-bold text-sm text-foreground truncate">{student.name}</p>
                     <p className="text-muted text-[11px] font-medium uppercase tracking-wider truncate">{student.regNo}</p>
                   </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    onClick={() => onViewStudent(student)}
-                    aria-label={`View ${student.name}`}
-                    className="h-10 w-10 rounded-xl bg-background border border-border-subtle flex items-center justify-center text-muted hover:text-primary"
-                  >
-                    <LuEye size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onEditStudent(student)}
-                    aria-label={`Edit ${student.name}`}
-                    className="h-10 w-10 rounded-xl bg-background border border-border-subtle flex items-center justify-center text-muted hover:text-primary"
-                  >
-                    <LuEllipsis size={16} />
-                  </button>
                 </div>
               </div>
 
@@ -131,7 +107,7 @@ export function StudentTable({
                   )}
                 </div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-muted shrink-0">
-                  {student.completeness}% Profile
+                  {student.missing_fields?.length ? `Missing: ${student.missing_fields.slice(0, 2).join(", ")}${student.missing_fields.length > 2 ? ` +${student.missing_fields.length - 2}` : ""}` : "All details"}
                 </span>
               </div>
             </div>
@@ -204,15 +180,14 @@ export function StudentTable({
                   )}
                 </button>
               </th>
-              <th className="px-6 py-4 text-[11px] font-black uppercase tracking-widest text-muted text-right">ACTION</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
             {loading ? (
-              <Sk.TableRows cols={7} rows={8} />
+              <Sk.TableRows cols={6} rows={8} />
             ) : students.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-6 py-12 text-center text-muted font-bold">
+                <td colSpan={6} className="px-6 py-12 text-center text-muted font-bold">
                   No students found matching your criteria.
                 </td>
               </tr>
@@ -264,27 +239,34 @@ export function StudentTable({
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <div className="w-32">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[10px] font-black text-muted uppercase tracking-tighter">{student.completeness}% Complete</span>
+                    {!student.missing_fields || student.missing_fields.length === 0 ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-600">
+                        All set
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1 max-w-[180px]">
+                        {student.missing_fields.slice(0, 2).map((field) => (
+                          <span
+                            key={field}
+                            className="rounded-md bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-700"
+                          >
+                            {field} missing
+                          </span>
+                        ))}
+                        {student.missing_fields.length > 2 && (
+                          <span className="text-[10px] font-bold text-muted self-center">
+                            +{student.missing_fields.length - 2} more
+                          </span>
+                        )}
                       </div>
-                      <div className="h-1.5 w-full bg-background rounded-full overflow-hidden">
-                        <div 
-                          className={cn(
-                            "h-full rounded-full transition-all duration-500",
-                            student.completeness === 100 ? "bg-emerald-500" : "bg-primary"
-                          )}
-                          style={{ width: `${student.completeness}%` }}
-                        />
-                      </div>
-                    </div>
+                    )}
                   </td>
                   <td className="px-6 py-4">
                     {student.status === "Placed" ? (
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                          Placed {student.package_ctc ? `(${student.package_ctc})` : ""}
+                          Placed {student.package_ctc ? `(${formatPackageLpa(student.package_ctc)})` : ""}
                         </div>
                         <p className="text-[10px] font-bold text-muted uppercase tracking-wider mt-0.5">{student.company}</p>
                       </div>
@@ -302,49 +284,6 @@ export function StudentTable({
                         <p className="text-[10px] font-medium text-muted uppercase tracking-wider mt-0.5">{student.reason || 'Requirement Gap'}</p>
                       </div>
                     )}
-                  </td>
-                  <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center justify-end gap-2 relative">
-                      <div className="relative">
-                        <button 
-                          onClick={() => setOpenMenuId(openMenuId === student.id ? null : student.id)}
-                          aria-label="Student actions"
-                          className={cn(
-                            "h-8 w-8 flex items-center justify-center rounded-lg transition-colors",
-                            openMenuId === student.id ? "bg-black/5 text-primary" : "hover:bg-black/5 text-muted"
-                          )}
-                        >
-                          <LuEllipsis size={18} />
-                        </button>
-                        
-                        {openMenuId === student.id && (
-                          <>
-                            <div className="fixed inset-0 z-10" onClick={() => setOpenMenuId(null)} />
-                            <div className="absolute right-0 top-full mt-1 w-48 bg-surface rounded-xl shadow-xl border border-border-subtle py-2 z-20 animate-in fade-in slide-in-from-top-2 duration-200">
-                              <button 
-                                onClick={() => {
-                                  onEditStudent(student);
-                                  setOpenMenuId(null);
-                                }}
-                                className="w-full px-4 py-2 text-left text-xs font-bold hover:bg-background flex items-center gap-2"
-                              >
-                                <LuUser size={14} />
-                                Edit Profile
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-
-                      <button 
-                        onClick={() => onViewStudent(student)}
-                        className="h-8 w-8 flex items-center justify-center rounded-lg bg-surface border border-border-subtle shadow-sm hover:text-primary hover:border-primary/30 transition-all"
-                        title="View Profile"
-                        aria-label={`View profile of ${student.name}`}
-                      >
-                        <LuEye size={18} />
-                      </button>
-                    </div>
                   </td>
                 </tr>
               ))

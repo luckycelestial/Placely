@@ -18,6 +18,7 @@ import {
   LuCloudUpload
 } from "react-icons/lu";
 import { cn } from "@/shared/utils";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { isStudentInAudience } from "@/modules/communications";
 import { getActiveStudentId, isValidUuid } from "@/modules/auth";
 import { toast } from "sonner";
@@ -711,17 +712,19 @@ export default function DocumentsCenterPage() {
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted">Category Type</label>
-                <select 
-                  value={type} 
-                  onChange={(e) => setType(e.target.value)}
-                  className="w-full h-14 bg-surface border border-border-subtle rounded-2xl px-5 text-sm font-semibold focus:border-primary focus:ring-1 focus:ring-primary transition-all text-foreground outline-none cursor-pointer"
-                >
-                  <option value="Resume">Resume</option>
-                  <option value="Academic Proof">Academic Proof</option>
-                  <option value="Certification">Certification</option>
-                  <option value="Profile Link">Profile Link</option>
-                  <option value="Other">Other</option>
-                </select>
+                <SearchableSelect
+                  value={type}
+                  onChange={setType}
+                  searchable={false}
+                  options={[
+                    { value: "Resume", label: "Resume" },
+                    { value: "Academic Proof", label: "Academic Proof" },
+                    { value: "Certification", label: "Certification" },
+                    { value: "Profile Link", label: "Profile Link" },
+                    { value: "Other", label: "Other" },
+                  ]}
+                  triggerClassName="h-14 rounded-2xl px-5 text-sm font-semibold"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -812,17 +815,19 @@ export default function DocumentsCenterPage() {
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted">Category Type</label>
-                <select 
-                  value={type} 
-                  onChange={(e) => setType(e.target.value)}
-                  className="w-full h-14 bg-surface border border-border-subtle rounded-2xl px-5 text-sm font-semibold focus:border-primary focus:ring-1 focus:ring-primary transition-all text-foreground outline-none cursor-pointer"
-                >
-                  <option value="Resume">Resume</option>
-                  <option value="Academic Proof">Academic Proof</option>
-                  <option value="Certification">Certification</option>
-                  <option value="Profile Link">Profile Link</option>
-                  <option value="Other">Other</option>
-                </select>
+                <SearchableSelect
+                  value={type}
+                  onChange={setType}
+                  searchable={false}
+                  options={[
+                    { value: "Resume", label: "Resume" },
+                    { value: "Academic Proof", label: "Academic Proof" },
+                    { value: "Certification", label: "Certification" },
+                    { value: "Profile Link", label: "Profile Link" },
+                    { value: "Other", label: "Other" },
+                  ]}
+                  triggerClassName="h-14 rounded-2xl px-5 text-sm font-semibold"
+                />
               </div>
 
               <div className="space-y-1.5">

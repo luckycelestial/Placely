@@ -22,6 +22,7 @@ import {
 } from "react-icons/lu";
 import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
 import { getBatchDetails } from "@/shared/utils/batch-utils";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import {
   CHOICE_QUESTION_TYPES,
   type FormQuestion,
@@ -434,19 +435,21 @@ export function FormBuilderClient({ initialForm }: { initialForm: AdminFormDetai
               <label className="block text-xs font-bold text-foreground mb-1.5">
                 Audience Access
               </label>
-              <select
+              <SearchableSelect
                 value={form.targetType}
-                onChange={(e) =>
+                searchable={false}
+                onChange={(val) =>
                   setForm((prev) => ({
                     ...prev,
-                    targetType: e.target.value as "ALL" | "TARGETED",
+                    targetType: val as "ALL" | "TARGETED",
                   }))
                 }
-                className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs"
-              >
-                <option value="ALL">All Students</option>
-                <option value="TARGETED">Targeted Departments / Batches</option>
-              </select>
+                options={[
+                  { value: "ALL", label: "All Students" },
+                  { value: "TARGETED", label: "Targeted Departments / Batches" },
+                ]}
+                triggerClassName="rounded-xl bg-background px-3 py-2 text-xs"
+              />
             </div>
 
             {form.targetType === "TARGETED" && (

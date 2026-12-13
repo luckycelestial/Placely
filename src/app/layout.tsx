@@ -34,12 +34,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ef4444",
+  themeColor: "#ffffff",
 };
 
 import { Toaster } from "sonner";
 import { ThemeSync } from "@/shared/components/theme-sync";
 import { PwaRegister } from "@/shared/components/pwa-register";
+import { PwaInstallPrompt } from "@/shared/components/pwa-install-prompt";
 
 export default function RootLayout({
   children,
@@ -51,6 +52,7 @@ export default function RootLayout({
       <body className="font-sans antialiased" suppressHydrationWarning>
         <ThemeSync />
         <PwaRegister />
+        <PwaInstallPrompt />
         {children}
         <Toaster position="top-right" richColors closeButton />
       </body>

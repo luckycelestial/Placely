@@ -4,6 +4,7 @@ import { FaMicrosoft, FaBuilding } from "react-icons/fa";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { db } from "@/shared/api-client";
+import { formatPackageLpa } from "@/shared/utils/format-utils";
 
 interface Drive {
   id: string;
@@ -43,7 +44,7 @@ export function ActiveDrives() {
           companyName: d.companies?.name || 'Unknown',
           role: d.role_title,
           location: d.location || 'Remote',
-          package: d.package_ctc || 'N/A',
+          package: formatPackageLpa(d.package_ctc) || 'N/A',
           deadline: d.application_end ? db.formatRelativeTime(d.application_end) : 'Ongoing',
           icon: ICON_MAP[d.companies?.name] || ICON_MAP.default,
           color: COLOR_MAP[d.companies?.name] || COLOR_MAP.default

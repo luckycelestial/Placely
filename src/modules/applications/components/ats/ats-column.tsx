@@ -102,25 +102,30 @@ export function AtsColumn({
       onDrop={(e) => onDrop(e, stage.id)}
       onDragOver={onDragOver}
     >
-      {/* Integrated Column Header (No Overlap Layout) */}
-      <div className="p-2.5 rounded-t-2xl border-b border-border-subtle bg-surface flex items-center justify-between group gap-2 shrink-0 min-h-[46px]">
-        {/* Left: Stage Color Dot + Title */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          <div className={cn("h-2.5 w-2.5 rounded-full shrink-0", stage.color)} />
-          <h3 className="font-black text-xs uppercase tracking-wide text-foreground truncate" title={stage.name}>
-            {stage.name}
-          </h3>
+      {/* Integrated Column Header (No Overlap / No Truncation Layout) */}
+      <div className="p-3 rounded-t-2xl border-b border-border-subtle bg-surface flex flex-col gap-2 group shrink-0">
+        {/* Top Row: Stage Color Dot + Full Title + Count Badge */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className={cn("h-2.5 w-2.5 rounded-full shrink-0", stage.color)} />
+            <h3 className="font-black text-xs uppercase tracking-wide text-foreground break-words leading-snug">
+              {stage.name}
+            </h3>
+          </div>
+          <span className="bg-background px-2.5 py-1 rounded-lg text-[10px] font-black text-muted border border-border-subtle shrink-0 min-h-[28px] flex items-center justify-center">
+            {stageApps.length}
+          </span>
         </div>
 
-        {/* Right: Meta Stage Mapping Dropdown + Badge Count + Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {!isGlobalView && (
+        {/* Bottom Row: Meta Stage Mapping Dropdown + Column Actions */}
+        {!isGlobalView && (
+          <div className="flex items-center justify-between gap-2">
             <div className="relative shrink-0">
               <button
                 onClick={() => onOpenMappingDropdown(openMappingDropdown === stage.id ? null : stage.id)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-background border border-border-subtle text-[10px] font-bold text-foreground/80 hover:text-foreground hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer min-h-[32px]"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-background border border-border-subtle text-[10px] font-bold text-foreground/80 hover:text-foreground hover:border-primary/40 hover:bg-primary/5 transition-all cursor-pointer min-h-[28px]"
               >
-                <span className="truncate max-w-[80px]">{currentMetaStage}</span>
+                <span>{currentMetaStage}</span>
                 <svg
                   width="8"
                   height="8"
@@ -132,7 +137,7 @@ export function AtsColumn({
                 </svg>
               </button>
               {openMappingDropdown === stage.id && (
-                <div className="absolute top-full right-0 mt-1 w-36 bg-surface border border-border-subtle rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 p-1">
+                <div className="absolute top-full left-0 mt-1 w-36 bg-surface border border-border-subtle rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 p-1">
                   {GLOBAL_META_STAGES.map((m) => (
                     <button
                       key={m.id}
@@ -153,18 +158,13 @@ export function AtsColumn({
                 </div>
               )}
             </div>
-          )}
 
-          <span className="bg-background px-2.5 py-1 rounded-lg text-[10px] font-black text-muted border border-border-subtle shrink-0 min-h-[32px] flex items-center justify-center">
-            {stageApps.length}
-          </span>
-
-          {!isGlobalView && (
-            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+            <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
               <button
                 onClick={() => onMoveColumn(stage.id, "left")}
                 className="p-1.5 hover:bg-background rounded-lg text-muted hover:text-foreground transition-colors cursor-pointer"
                 disabled={stageIndex === 0}
+                aria-label="Move stage left"
               >
                 <LuChevronLeft size={14} />
               </button>
@@ -172,18 +172,20 @@ export function AtsColumn({
                 onClick={() => onMoveColumn(stage.id, "right")}
                 className="p-1.5 hover:bg-background rounded-lg text-muted hover:text-foreground transition-colors cursor-pointer"
                 disabled={stageIndex === stages.length - 1}
+                aria-label="Move stage right"
               >
                 <LuChevronRight size={14} />
               </button>
               <button
                 onClick={() => onRemoveStage(stage.id)}
                 className="p-1.5 hover:bg-red-500/10 rounded-lg text-muted hover:text-red-500 transition-colors cursor-pointer"
+                aria-label="Remove stage"
               >
                 <LuTrash2 size={12} />
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Cards list area */}

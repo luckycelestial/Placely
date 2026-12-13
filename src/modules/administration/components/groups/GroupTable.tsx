@@ -218,30 +218,30 @@ export function GroupTable({
 
             {/* Department Dropdown Filter */}
             <div className="sm:col-span-3">
-              <select
+              <SearchableSelect
+                options={[
+                  { value: "", label: "All Departments" },
+                  ...departmentsList.map(dept => ({ value: dept, label: dept })),
+                ]}
                 value={deptFilter}
-                onChange={(e) => onDeptFilterChange(e.target.value)}
-                className="w-full bg-background border border-border-subtle rounded-xl py-2.5 px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-              >
-                <option value="">All Departments</option>
-                {departmentsList.map(dept => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </select>
+                onChange={onDeptFilterChange}
+                placeholder="All Departments"
+                searchable={false}
+              />
             </div>
 
             {/* Batch Dropdown Filter */}
             <div className="sm:col-span-3">
-              <select
+              <SearchableSelect
+                options={[
+                  { value: "", label: "All Batches" },
+                  ...batchesList.map(batch => ({ value: batch, label: batch })),
+                ]}
                 value={batchFilter}
-                onChange={(e) => onBatchFilterChange(e.target.value)}
-                className="w-full bg-background border border-border-subtle rounded-xl py-2.5 px-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-              >
-                <option value="">All Batches</option>
-                {batchesList.map(batch => (
-                  <option key={batch} value={batch}>{batch}</option>
-                ))}
-              </select>
+                onChange={onBatchFilterChange}
+                placeholder="All Batches"
+                searchable={false}
+              />
             </div>
           </div>
         </div>
@@ -257,16 +257,17 @@ export function GroupTable({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <select
+              <SearchableSelect
+                options={[
+                  { value: "", label: "Select option to apply..." },
+                  ...groupOptions.map(opt => ({ value: opt, label: opt })),
+                ]}
                 value={batchOptionVal}
-                onChange={(e) => onBatchOptionValChange(e.target.value)}
-                className="text-xs font-bold bg-surface border border-border-subtle rounded-xl px-3 py-2 focus:outline-none cursor-pointer"
-              >
-                <option value="">Select option to apply...</option>
-                {groupOptions.map(opt => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </select>
+                onChange={onBatchOptionValChange}
+                placeholder="Select option to apply..."
+                searchable={false}
+                className="w-52"
+              />
 
               <button
                 type="button"
@@ -353,22 +354,18 @@ export function GroupTable({
                               </span>
                             ))}
                             {groupOptions.filter(o => !selections.includes(o)).length > 0 && (
-                              <select
+                              <SearchableSelect
                                 disabled={isUpdatingMember === s.id}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  if (val) {
-                                    onAssignOptionToStudent(s.id, activeGroup, val, 'add');
-                                    e.target.value = "";
-                                  }
+                                value=""
+                                placeholder="+ Add Option"
+                                searchable={false}
+                                options={groupOptions.filter(o => !selections.includes(o)).map(o => ({ value: o, label: o }))}
+                                onChange={(val) => {
+                                  if (val) onAssignOptionToStudent(s.id, activeGroup, val, 'add');
                                 }}
-                                className="text-xs bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 font-bold cursor-pointer focus:outline-none"
-                              >
-                                <option value="">+ Add Option</option>
-                                {groupOptions.filter(o => !selections.includes(o)).map(o => (
-                                  <option key={o} value={o}>{o}</option>
-                                ))}
-                              </select>
+                                className="w-36"
+                                triggerClassName="py-1.5 px-2.5 text-xs"
+                              />
                             )}
                           </div>
                         ) : (
@@ -493,22 +490,18 @@ export function GroupTable({
                                 
                                 {/* Quick add dropdown */}
                                 {groupOptions.filter(o => !selections.includes(o)).length > 0 && (
-                                  <select
+                                  <SearchableSelect
                                     disabled={isUpdatingMember === s.id}
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      if (val) {
-                                        onAssignOptionToStudent(s.id, activeGroup, val, 'add');
-                                        e.target.value = "";
-                                      }
+                                    value=""
+                                    placeholder="+ Add Option"
+                                    searchable={false}
+                                    options={groupOptions.filter(o => !selections.includes(o)).map(o => ({ value: o, label: o }))}
+                                    onChange={(val) => {
+                                      if (val) onAssignOptionToStudent(s.id, activeGroup, val, 'add');
                                     }}
-                                    className="text-[9px] bg-surface border border-border-subtle rounded px-2 py-0.5 font-bold cursor-pointer focus:outline-none"
-                                  >
-                                    <option value="">+ Add Option</option>
-                                    {groupOptions.filter(o => !selections.includes(o)).map(o => (
-                                      <option key={o} value={o}>{o}</option>
-                                    ))}
-                                  </select>
+                                    className="w-32"
+                                    triggerClassName="py-1 px-2 text-[10px]"
+                                  />
                                 )}
                               </div>
                             ) : (

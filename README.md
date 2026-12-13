@@ -77,17 +77,16 @@ npm run build
 
 ## Deployment Overview
 
-Placely is designed to run on an Oracle Cloud Infrastructure (OCI) VM using PM2 (`ecosystem.config.cjs`) behind Caddy (`Caddyfile`), backed by Supabase PostgreSQL/Auth and an optional Cloudflare Worker (`workers/placely-worker/`) for 15-minute cron job execution.
+Placely is deployed on **Vercel** (Next.js 16 App Router), backed by **Supabase** (PostgreSQL + Auth), **Google Drive** (document and avatar storage), and **Cloudflare Turnstile** (bot verification only — no OCI VM and no Cloudflare R2).
 
 - Operational runbook, backup/restore verification, health checks, and rollback procedures: [docs/operations-runbook.md](docs/operations-runbook.md)
-- Deployment script: `scripts/deploy-oci.sh`
-- Rollback script: `scripts/rollback-oci.sh`
+- Pull production DB to local for debugging: `npm run db:pull-prod` ([scripts/pull-prod-to-local.sh](scripts/pull-prod-to-local.sh))
 
 ## Project Structure
 
 ```text
 ├── prisma/                  # Prisma schema and forward-only SQL migrations
-├── scripts/                 # OCI deployment and rollback shell scripts
+├── scripts/                 # DB backup, restore-drill, and prod-to-local pull scripts
 ├── src/
 │   ├── app/                 # Next.js App Router pages, layouts, and API routes
 │   ├── config/              # Environment variable schema validation (env.ts)
@@ -96,10 +95,7 @@ Placely is designed to run on an Oracle Cloud Infrastructure (OCI) VM using PM2 
 │   ├── server/              # Central RPC service registry
 │   ├── shared/              # Shared UI primitives, error handling, rate limiting, logger, metrics
 │   └── proxy.ts             # Next.js 16 proxy (session refresh + security headers)
-├── tests/                   # Unit, integration, security, DB, and frontend a11y tests
-├── workers/placely-worker/  # Cloudflare Worker cron trigger for /api/cron/process-jobs
-├── Caddyfile                # Caddy reverse proxy & TLS config template
-└── ecosystem.config.cjs     # PM2 process configuration
+└── tests/                   # Unit, integration, security, DB, and frontend a11y tests
 ```
 
 ## Contribution Workflow

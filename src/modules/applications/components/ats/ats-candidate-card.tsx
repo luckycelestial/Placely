@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LuGripVertical } from "react-icons/lu";
-import { cn } from "@/shared/utils";
+import { cn, formatPackageLpa } from "@/shared/utils";
 import type { Application } from "../../types";
 
 interface AtsCandidateCardProps {
@@ -172,7 +172,7 @@ export function AtsCandidateCard({
                         : "bg-muted/30 text-muted-foreground border-transparent hover:bg-muted/50"
                     )}
                   >
-                    {candidate.ctc ? `${candidate.ctc} LPA` : "+ Set CTC"}
+                    {candidate.ctc ? formatPackageLpa(candidate.ctc) : "+ Set CTC"}
                   </div>
                 )}
               </div>

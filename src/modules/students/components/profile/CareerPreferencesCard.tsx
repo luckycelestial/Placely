@@ -17,6 +17,7 @@ import { DetailItem } from "./ProfileUiPrimitives";
 import { type CustomGroup } from "@/modules/administration";
 import { getBatchRangeFromYear } from "@/shared/utils/batch-utils";
 import { cn } from "@/shared/utils/cn";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 
 interface CareerPreferencesCardProps {
   student: any;
@@ -194,21 +195,18 @@ export function CareerPreferencesCard({
               <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted flex items-center gap-1.5">
                 <LuActivity size={12} /> Placement Interest
               </label>
-              <div className="relative">
-                <select
-                  value={placementInterest}
-                  onChange={(e) => setPlacementInterest(e.target.value)}
-                  className="w-full bg-background border border-border-subtle rounded-2xl py-4 pl-4 pr-10 text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all cursor-pointer appearance-none"
-                >
-                  <option value="Interested">Interested</option>
-                  <option value="Not Interested: Higher Studies">Not Interested: Higher Studies</option>
-                  <option value="Not Interested: Entrepreneurship">Not Interested: Entrepreneurship</option>
-                  <option value="Not Interested">Not Interested</option>
-                </select>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
-                  <LuArrowRight size={16} className="rotate-90" />
-                </div>
-              </div>
+              <SearchableSelect
+                value={placementInterest}
+                onChange={setPlacementInterest}
+                searchable={false}
+                options={[
+                  { value: "Interested", label: "Interested" },
+                  { value: "Not Interested: Higher Studies", label: "Not Interested: Higher Studies" },
+                  { value: "Not Interested: Entrepreneurship", label: "Not Interested: Entrepreneurship" },
+                  { value: "Not Interested", label: "Not Interested" },
+                ]}
+                triggerClassName="bg-background rounded-2xl py-4 px-4 text-sm font-semibold"
+              />
               <p className="text-[10px] text-muted-foreground/60 font-medium">
                 Participation in campus placement drives.
               </p>
@@ -293,23 +291,18 @@ export function CareerPreferencesCard({
                     <label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted flex items-center gap-1.5">
                       <LuUser size={12} /> {group.name}
                     </label>
-                    <div className="relative">
-                      <select
-                        disabled
-                        value={currentAssigned}
-                        className="w-full bg-slate-100/50 border border-border-subtle rounded-2xl py-4 pl-4 pr-10 text-sm font-semibold text-muted focus:outline-none appearance-none cursor-not-allowed"
-                      >
-                        <option value="">Unassigned</option>
-                        {group.options.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground/30">
-                        <LuArrowRight size={16} className="rotate-90" />
-                      </div>
-                    </div>
+                    <SearchableSelect
+                      disabled
+                      value={currentAssigned}
+                      onChange={() => {}}
+                      placeholder="Unassigned"
+                      searchable={false}
+                      options={[
+                        { value: "", label: "Unassigned" },
+                        ...group.options.map((option) => ({ value: option, label: option })),
+                      ]}
+                      triggerClassName="bg-slate-100/50 rounded-2xl py-4 px-4 text-sm font-semibold text-muted"
+                    />
                     <p className="text-[10px] text-muted-foreground/50 font-medium italic">
                       Managed by administrator.
                     </p>

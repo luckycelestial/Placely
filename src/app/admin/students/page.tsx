@@ -18,7 +18,6 @@ import {
   StudentDetailModal,
   type StudentDetailApplication,
   AddStudentModal,
-  EditStudentModal,
   StudentImportModal,
 } from "@/modules/students";
 
@@ -75,10 +74,8 @@ function StudentsPageContent() {
   // Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<AdminStudent | null>(null);
-  const [editingStudent, setEditingStudent] = useState<AdminStudent | null>(null);
 
   const [newStudent, setNewStudent] = useState({
     name: "",
@@ -212,8 +209,8 @@ function StudentsPageContent() {
         aVal = Number(a.leetcode || 0);
         bVal = Number(b.leetcode || 0);
       } else if (sortField === 'profile') {
-        aVal = Number(a.completeness || 0);
-        bVal = Number(b.completeness || 0);
+        aVal = -(a.missing_fields?.length || 0);
+        bVal = -(b.missing_fields?.length || 0);
       } else if (sortField === 'status') {
         aVal = (a.status || '').toLowerCase();
         bVal = (b.status || '').toLowerCase();
@@ -327,8 +324,7 @@ function StudentsPageContent() {
       await db.updateStudentProfile(studentId, data);
       toast.success("Student profile updated!");
       await loadStudents();
-      setIsEditModalOpen(false);
-      setEditingStudent(null);
+      setSelectedStudent((prev) => (prev && prev.id === studentId ? { ...prev, ...data } : prev));
     } catch (error) {
       console.error("Error updating profile:", error);
       toast.error("Failed to update profile.");
@@ -400,10 +396,6 @@ function StudentsPageContent() {
         sortField={sortField}
         sortDirection={sortDirection}
         onSort={handleSort}
-        onEditStudent={(s) => {
-          setEditingStudent(s);
-          setIsEditModalOpen(true);
-        }}
         onViewStudent={handleViewStudent}
       />
 
@@ -413,6 +405,9 @@ function StudentsPageContent() {
         student={selectedStudent}
         applications={studentApplications}
         loadingApplications={loadingApplications}
+        batchOptions={batchOptions}
+        isSubmitting={isSubmitting}
+        onSaveStudent={handleUpdateProfile}
         onClose={() => setIsDetailOpen(false)}
       />
 
@@ -424,19 +419,6 @@ function StudentsPageContent() {
         onChange={setNewStudent}
         onSubmit={handleAddStudent}
         onClose={() => setIsAddModalOpen(false)}
-      />
-
-      <EditStudentModal
-        isOpen={isEditModalOpen}
-        student={editingStudent}
-        isSubmitting={isSubmitting}
-        batchOptions={batchOptions}
-        onChange={setEditingStudent}
-        onSave={handleUpdateProfile}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setEditingStudent(null);
-        }}
       />
 
       <StudentImportModal

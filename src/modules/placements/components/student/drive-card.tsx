@@ -11,6 +11,7 @@ import {
 } from "react-icons/lu";
 import { useRouter } from "next/navigation";
 import { cn } from "@/shared/utils/cn";
+import { formatPackageLpa } from "@/shared/utils/format-utils";
 import type { Drive, ResolvedState } from "@/modules/eligibility";
 
 interface DriveCardProps {
@@ -95,7 +96,7 @@ export const DriveCard = memo(function DriveCard({
             <LuMapPin size={16} className="text-primary/60" />
             <span className="font-bold">{drive.location}</span>
           </div>
-          <div className="font-display text-lg font-black text-foreground">{drive.package_ctc}</div>
+          <div className="font-display text-lg font-black text-foreground">{formatPackageLpa(drive.package_ctc)}</div>
         </div>
 
         <div className="pt-4 border-t border-border-subtle flex items-center justify-between">

@@ -688,17 +688,17 @@ export default function ProgressPage() {
       </section>
 
       {/* Main Tab Navigation */}
-      <div className="flex border-b border-border-subtle gap-5 sm:gap-8 pt-2 sm:pt-4 overflow-x-auto no-scrollbar">
+      <div className="grid grid-cols-3 sm:flex border-b border-border-subtle gap-1 sm:gap-8 pt-2 sm:pt-4">
         {[
-          { id: "drives", label: "Placement Streams", icon: <LuBriefcase size={16} /> },
-          { id: "coding", label: "Coding Profile", icon: <LuCode size={16} /> },
-          { id: "projects", label: "Projects Portfolio", icon: <LuFolder size={16} /> },
+          { id: "drives", label: "Placement Streams", icon: <LuBriefcase size={15} /> },
+          { id: "coding", label: "Coding Profile", icon: <LuCode size={15} /> },
+          { id: "projects", label: "Projects Portfolio", icon: <LuFolder size={15} /> },
         ].map((t) => (
           <button
             key={t.id}
             onClick={() => setMainTab(t.id as any)}
             className={cn(
-              "pb-4 text-xs font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-all cursor-pointer shrink-0 whitespace-nowrap",
+              "pb-3 sm:pb-4 px-1 sm:px-0 text-[10px] sm:text-xs font-black uppercase tracking-tight sm:tracking-widest flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 border-b-2 transition-all cursor-pointer text-center",
               mainTab === t.id
                 ? "border-primary text-primary"
                 : "border-transparent text-muted hover:text-foreground"

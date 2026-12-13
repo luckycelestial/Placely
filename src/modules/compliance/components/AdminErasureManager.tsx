@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { LuShieldCheck, LuClock } from "react-icons/lu";
 import { db } from "@/shared/api-client";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import type { ErasureRequestDTO, ErasureStatus } from "../types";
 
 export function AdminErasureManager() {
@@ -77,19 +78,22 @@ export function AdminErasureManager() {
             deletes Drive documents, and retains institutional placement/audit records.
           </p>
         </div>
-        <select
+        <SearchableSelect
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as "" | ErasureStatus)}
-          className="rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs font-bold"
-        >
-          <option value="">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="under_review">Under Review</option>
-          <option value="approved">Approved</option>
-          <option value="completing">Completing (External Ops)</option>
-          <option value="completed">Completed</option>
-          <option value="rejected">Rejected</option>
-        </select>
+          searchable={false}
+          onChange={(val) => setStatusFilter(val as "" | ErasureStatus)}
+          options={[
+            { value: "", label: "All Statuses" },
+            { value: "pending", label: "Pending" },
+            { value: "under_review", label: "Under Review" },
+            { value: "approved", label: "Approved" },
+            { value: "completing", label: "Completing (External Ops)" },
+            { value: "completed", label: "Completed" },
+            { value: "rejected", label: "Rejected" },
+          ]}
+          className="w-52"
+          triggerClassName="rounded-xl bg-background px-3 py-2 text-xs font-bold"
+        />
       </div>
 
       {loading ? (
@@ -180,19 +184,23 @@ export function AdminErasureManager() {
               Review Erasure Request
             </h4>
             <label className="block space-y-1 text-xs font-bold">
-              <span className="text-muted uppercase tracking-wider">Next Status</span>
-              <select
+              <span className="text-muted uppercase tracking-wider block">Next Status</span>
+              <SearchableSelect
                 value={nextStatus}
-                onChange={(e) => setNextStatus(e.target.value as Exclude<ErasureStatus, "pending">)}
-                className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2 text-sm"
-              >
-                {reviewTarget.status === "pending" && <option value="under_review">Under Review</option>}
-                {(reviewTarget.status === "pending" || reviewTarget.status === "under_review") && (
-                  <option value="approved">Approved</option>
-                )}
-                {reviewTarget.status === "approved" && <option value="completed">Completed (Execute Erasure)</option>}
-                <option value="rejected">Rejected</option>
-              </select>
+                searchable={false}
+                onChange={(val) => setNextStatus(val as Exclude<ErasureStatus, "pending">)}
+                options={[
+                  ...(reviewTarget.status === "pending" ? [{ value: "under_review", label: "Under Review" }] : []),
+                  ...(reviewTarget.status === "pending" || reviewTarget.status === "under_review"
+                    ? [{ value: "approved", label: "Approved" }]
+                    : []),
+                  ...(reviewTarget.status === "approved"
+                    ? [{ value: "completed", label: "Completed (Execute Erasure)" }]
+                    : []),
+                  { value: "rejected", label: "Rejected" },
+                ]}
+                triggerClassName="rounded-xl bg-background px-3 py-2 text-sm"
+              />
             </label>
             <label className="block space-y-1 text-xs font-bold">
               <span className="text-muted uppercase tracking-wider">Review Notes</span>

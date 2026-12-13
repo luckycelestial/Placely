@@ -68,7 +68,7 @@ export interface AdminStudent {
   semester_cgpa?: Record<string, number>;
   leetcode: number;
   specializations: string[];
-  completeness: number;
+  missing_fields: string[];
   verification: string;
   status: string;
   company?: string;

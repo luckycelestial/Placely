@@ -13,6 +13,7 @@ import {
 } from "react-icons/lu";
 import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
 import { getBatchDetails } from "@/shared/utils/batch-utils";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import type { FormQuestion } from "@/modules/forms/schemas/form-schema";
 
 interface ResponseStudent {
@@ -190,37 +191,36 @@ export default function AdminFormResponsesPage() {
           />
         </div>
 
-        <select
+        <SearchableSelect
           value={department}
-          onChange={(e) => {
+          searchable={false}
+          onChange={(val) => {
             setPage(1);
-            setDepartment(e.target.value);
+            setDepartment(val);
           }}
-          className="rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs"
-        >
-          <option value="">All Departments</option>
-          {DEFAULT_DEPARTMENTS.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: "All Departments" },
+            ...DEFAULT_DEPARTMENTS.map((d) => ({ value: d, label: d })),
+          ]}
+          triggerClassName="rounded-xl bg-background px-3 py-2 text-xs"
+        />
 
-        <select
+        <SearchableSelect
           value={year}
-          onChange={(e) => {
+          searchable={false}
+          onChange={(val) => {
             setPage(1);
-            setYear(e.target.value);
+            setYear(val);
           }}
-          className="rounded-xl border border-border-subtle bg-background px-3 py-2 text-xs"
-        >
-          <option value="">All Batches</option>
-          {BATCH_YEARS.map((yr) => (
-            <option key={yr} value={yr}>
-              {getBatchDetails(yr, false).formatLabel}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: "All Batches" },
+            ...BATCH_YEARS.map((yr) => ({
+              value: String(yr),
+              label: getBatchDetails(yr, false).formatLabel,
+            })),
+          ]}
+          triggerClassName="rounded-xl bg-background px-3 py-2 text-xs"
+        />
       </div>
 
       {/* Responses Table */}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import type { FormAnswerValue, FormAnswersMap, FormQuestion } from "../schemas/form-schema";
 
 interface FormRendererProps {
@@ -248,19 +249,18 @@ export function FormRenderer({
             )}
 
             {q.type === "DROPDOWN" && (
-              <select
+              <SearchableSelect
                 disabled={readOnly}
                 value={typeof val === "string" ? val : ""}
-                onChange={(e) => setAnswer(q.id, e.target.value)}
-                className="w-full rounded-xl border border-border-subtle bg-background px-4 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none disabled:opacity-75"
-              >
-                <option value="">Choose an option...</option>
-                {(q.options ?? []).map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
+                placeholder="Choose an option..."
+                searchable={(q.options ?? []).length > 6}
+                onChange={(nextVal) => setAnswer(q.id, nextVal)}
+                options={[
+                  { value: "", label: "Choose an option..." },
+                  ...(q.options ?? []).map((opt) => ({ value: opt, label: opt })),
+                ]}
+                triggerClassName="rounded-xl bg-background px-4 py-2.5 text-sm font-medium"
+              />
             )}
 
             {q.type === "RADIO" && (

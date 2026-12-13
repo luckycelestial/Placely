@@ -1,11 +1,14 @@
 "use client";
 
-import { LuX, LuBriefcase, LuAward, LuTrendingUp, LuUser } from "react-icons/lu";
+import { useEffect, useState } from "react";
+import { LuX, LuBriefcase, LuAward, LuTrendingUp, LuUser, LuPencil, LuCheck } from "react-icons/lu";
 import { cn } from "@/shared/utils/cn";
+import { formatPackageLpa } from "@/shared/utils/format-utils";
+import { getBatchRangeFromYear } from "@/shared/utils/batch-utils";
 import { CompanyLogo } from "@/shared/components/ui/CompanyLogo";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { Sk } from "@/shared/components/ui/skeleton";
-import { db } from "@/shared/api-client";
-import type { AdminStudent } from "../../types";
+import { DEPARTMENTS, type AdminStudent } from "../../types";
 
 export interface StudentDetailApplication {
   id?: string;
@@ -26,6 +29,9 @@ interface StudentDetailModalProps {
   student: AdminStudent | null;
   applications: StudentDetailApplication[];
   loadingApplications: boolean;
+  batchOptions?: { value: string; label: string }[];
+  isSubmitting?: boolean;
+  onSaveStudent?: (studentId: string, data: Partial<AdminStudent>) => Promise<void>;
   onClose: () => void;
 }
 
@@ -34,9 +40,38 @@ export function StudentDetailModal({
   student,
   applications,
   loadingApplications,
+  batchOptions = [],
+  isSubmitting = false,
+  onSaveStudent,
   onClose,
 }: StudentDetailModalProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState<AdminStudent | null>(student);
+
+  useEffect(() => {
+    setDraft(student);
+    setIsEditing(false);
+  }, [student, isOpen]);
+
   if (!isOpen || !student) return null;
+  const activeDraft = draft || student;
+
+  const handleSave = async () => {
+    if (!onSaveStudent || !activeDraft) return;
+    await onSaveStudent(student.id, {
+      name: activeDraft.name,
+      email: activeDraft.email,
+      personal_email: activeDraft.personal_email || "",
+      regNo: activeDraft.regNo,
+      rollNo: activeDraft.rollNo,
+      dept: activeDraft.dept,
+      year: activeDraft.year,
+      cgpa: activeDraft.cgpa,
+      gender: activeDraft.gender,
+      leetcode: activeDraft.leetcode,
+    });
+    setIsEditing(false);
+  };
 
   const handleGenerateReport = async () => {
     try {
@@ -76,33 +111,92 @@ export function StudentDetailModal({
             <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-black text-xl">
               {student.name.charAt(0)}
             </div>
-            <div>
-              <h3 id="student-detail-title" className="text-xl font-black">{student.name}</h3>
-              <p className="text-xs font-bold text-muted uppercase tracking-widest">{student.regNo}</p>
+            <div className="min-w-0">
+              {isEditing ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    aria-label="Student name"
+                    value={activeDraft.name}
+                    onChange={(e) => setDraft({ ...activeDraft, name: e.target.value })}
+                    className="w-full px-2.5 py-1 rounded-lg bg-background border border-border-subtle text-base font-black focus:border-primary outline-none"
+                  />
+                  <input
+                    type="text"
+                    aria-label="Register number"
+                    value={activeDraft.regNo}
+                    onChange={(e) => setDraft({ ...activeDraft, regNo: e.target.value })}
+                    className="w-full px-2.5 py-1 rounded-lg bg-background border border-border-subtle text-[11px] font-bold uppercase tracking-widest focus:border-primary outline-none"
+                  />
+                </div>
+              ) : (
+                <>
+                  <h3 id="student-detail-title" className="text-xl font-black">{student.name}</h3>
+                  <p className="text-xs font-bold text-muted uppercase tracking-widest">{student.regNo}</p>
+                </>
+              )}
             </div>
           </div>
-          <button 
-            onClick={onClose}
-            aria-label="Close profile drawer"
-            className="h-10 w-10 rounded-xl hover:bg-background flex items-center justify-center transition-colors"
-          >
-            <LuX size={20} />
-          </button>
+          <div className="flex items-center gap-2">
+            {onSaveStudent && !isEditing && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(student);
+                  setIsEditing(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 border border-primary/20 px-3.5 py-2 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors cursor-pointer"
+              >
+                <LuPencil size={14} />
+                Edit Profile
+              </button>
+            )}
+            <button 
+              onClick={onClose}
+              aria-label="Close profile drawer"
+              className="h-10 w-10 rounded-xl hover:bg-background flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <LuX size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-6 sm:p-8 custom-scrollbar">
           <div className="grid grid-cols-2 gap-6 mb-10">
             <div className="p-4 rounded-2xl bg-background border border-border-subtle">
               <p className="text-[10px] font-black text-muted uppercase tracking-widest mb-1">Current CGPA</p>
-              <p className="text-2xl font-black text-primary">{student.cgpa}</p>
+              {isEditing ? (
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="10"
+                  aria-label="Current CGPA"
+                  value={activeDraft.cgpa}
+                  onChange={(e) => setDraft({ ...activeDraft, cgpa: parseFloat(e.target.value) || 0 })}
+                  className="w-full px-2.5 py-1 rounded-lg bg-surface border border-border-subtle text-xl font-black text-primary focus:border-primary outline-none"
+                />
+              ) : (
+                <p className="text-2xl font-black text-primary">{student.cgpa}</p>
+              )}
             </div>
             <div className="p-4 rounded-2xl bg-background border border-border-subtle">
               <p className="text-[10px] font-black text-muted uppercase tracking-widest mb-1">LeetCode Progress</p>
-              <div className="flex items-baseline gap-2">
-                <p className="text-2xl font-black text-foreground">{student.leetcode}</p>
-                <p className="text-[10px] font-bold text-muted">solved</p>
-              </div>
+              {isEditing ? (
+                <input
+                  type="number"
+                  aria-label="LeetCode solved"
+                  value={activeDraft.leetcode}
+                  onChange={(e) => setDraft({ ...activeDraft, leetcode: parseInt(e.target.value, 10) || 0 })}
+                  className="w-full px-2.5 py-1 rounded-lg bg-surface border border-border-subtle text-xl font-black text-foreground focus:border-primary outline-none"
+                />
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <p className="text-2xl font-black text-foreground">{student.leetcode}</p>
+                  <p className="text-[10px] font-bold text-muted">solved</p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -115,22 +209,62 @@ export function StudentDetailModal({
               </h4>
               <div className="grid grid-cols-2 gap-y-4 gap-x-4">
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Roll Number</p>
-                  <p className="text-sm font-black">{student.rollNo || "—"}</p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Roll Number</p>
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={activeDraft.rollNo || ""}
+                      onChange={(e) => setDraft({ ...activeDraft, rollNo: e.target.value })}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-background border border-border-subtle text-xs font-bold focus:border-primary outline-none"
+                    />
+                  ) : (
+                    <p className="text-sm font-black">{student.rollNo || "—"}</p>
+                  )}
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Gender / DOB</p>
-                  <p className="text-sm font-black">
-                    {student.gender || "—"}{student.dob ? ` • ${student.dob}` : ""}
-                  </p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Gender / DOB</p>
+                  {isEditing ? (
+                    <SearchableSelect
+                      options={[
+                        { value: "Male", label: "Male" },
+                        { value: "Female", label: "Female" },
+                        { value: "Other", label: "Other" },
+                      ]}
+                      value={activeDraft.gender || ""}
+                      onChange={(value) => setDraft({ ...activeDraft, gender: value })}
+                      placeholder="— Select —"
+                    />
+                  ) : (
+                    <p className="text-sm font-black">
+                      {student.gender || "—"}{student.dob ? ` • ${student.dob}` : ""}
+                    </p>
+                  )}
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">College Email</p>
-                  <p className="text-sm font-bold break-all">{student.email || "—"}</p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">College Email</p>
+                  {isEditing ? (
+                    <input
+                      type="email"
+                      value={activeDraft.email || ""}
+                      onChange={(e) => setDraft({ ...activeDraft, email: e.target.value })}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-background border border-border-subtle text-xs font-bold focus:border-primary outline-none"
+                    />
+                  ) : (
+                    <p className="text-sm font-bold break-all">{student.email || "—"}</p>
+                  )}
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Personal Email</p>
-                  <p className="text-sm font-bold break-all">{student.personal_email || "—"}</p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Personal Email</p>
+                  {isEditing ? (
+                    <input
+                      type="email"
+                      value={activeDraft.personal_email || ""}
+                      onChange={(e) => setDraft({ ...activeDraft, personal_email: e.target.value })}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-background border border-border-subtle text-xs font-bold focus:border-primary outline-none"
+                    />
+                  ) : (
+                    <p className="text-sm font-bold break-all">{student.personal_email || "—"}</p>
+                  )}
                 </div>
               </div>
             </section>
@@ -143,12 +277,28 @@ export function StudentDetailModal({
               </h4>
               <div className="grid grid-cols-2 gap-y-4 gap-x-4">
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Department &amp; Section</p>
-                  <p className="text-sm font-black">{student.dept} {student.section ? `- Sec ${student.section}` : ''}</p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Department &amp; Section</p>
+                  {isEditing ? (
+                    <SearchableSelect
+                      options={DEPARTMENTS.slice(1).map((d) => ({ value: d, label: d }))}
+                      value={activeDraft.dept}
+                      onChange={(value) => setDraft({ ...activeDraft, dept: value })}
+                    />
+                  ) : (
+                    <p className="text-sm font-black">{student.dept} {student.section ? `- Sec ${student.section}` : ''}</p>
+                  )}
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Batch</p>
-                  <p className="text-sm font-black">{student.year}</p>
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">Batch</p>
+                  {isEditing ? (
+                    <SearchableSelect
+                      options={batchOptions}
+                      value={String(getBatchRangeFromYear(activeDraft.year).endYear)}
+                      onChange={(value) => setDraft({ ...activeDraft, year: value })}
+                    />
+                  ) : (
+                    <p className="text-sm font-black">{student.year}</p>
+                  )}
                 </div>
                 <div>
                   <p className="text-[10px] font-bold text-muted uppercase tracking-wider">10th / 12th / Diploma</p>
@@ -168,7 +318,7 @@ export function StudentDetailModal({
                   <p className="text-sm font-black">
                     {student.status}
                     {student.company ? ` • ${student.company}` : ""}
-                    {student.package_ctc ? ` (${student.package_ctc} LPA)` : ""}
+                    {student.package_ctc ? ` (${formatPackageLpa(student.package_ctc)})` : ""}
                   </p>
                 </div>
                 <div>
@@ -211,26 +361,28 @@ export function StudentDetailModal({
               </div>
             </section>
 
-            {/* Progress */}
+            {/* Profile Details Status */}
             <section>
               <h4 className="text-xs font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
                 <LuTrendingUp size={14} />
-                Profile Completeness
+                Profile Details
               </h4>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between items-end mb-2">
-                    <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Completeness</p>
-                    <p className="text-sm font-black text-primary">{student.completeness}%</p>
-                  </div>
-                  <div className="h-2 w-full bg-background rounded-full overflow-hidden border border-border-subtle">
-                    <div 
-                      className="h-full bg-primary transition-all duration-1000" 
-                      style={{ width: `${student.completeness}%` }}
-                    />
-                  </div>
+              {!student.missing_fields || student.missing_fields.length === 0 ? (
+                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-xs font-bold text-emerald-700">
+                  All recommended profile details (CGPA, Resume, Skills, LinkedIn, GitHub) are provided.
                 </div>
-              </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {student.missing_fields.map((field) => (
+                    <span
+                      key={field}
+                      className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700"
+                    >
+                      {field} missing
+                    </span>
+                  ))}
+                </div>
+              )}
             </section>
 
             {/* Recruitment Drive History */}
@@ -304,13 +456,38 @@ export function StudentDetailModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-8 border-t border-border-subtle bg-background/30 flex items-center">
-          <button 
-            onClick={handleGenerateReport}
-            className="w-full py-3 rounded-xl bg-primary text-white font-black text-sm shadow-tactile hover:scale-[1.02] active:scale-[0.98] transition-all"
-          >
-            Generate Report
-          </button>
+        <div className="p-6 sm:p-8 border-t border-border-subtle bg-background/30 flex items-center gap-3">
+          {isEditing ? (
+            <>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setDraft(student);
+                  setIsEditing(false);
+                }}
+                className="flex-1 py-3 rounded-xl bg-surface border border-border-subtle text-xs font-black uppercase tracking-widest hover:bg-background transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={handleSave}
+                className="flex-1 py-3 rounded-xl bg-primary text-white text-xs font-black uppercase tracking-widest shadow-tactile hover:bg-primary-dark transition-all disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LuCheck size={15} />
+                {isSubmitting ? "Saving..." : "Save Changes"}
+              </button>
+            </>
+          ) : (
+            <button 
+              onClick={handleGenerateReport}
+              className="w-full py-3 rounded-xl bg-primary text-white font-black text-sm shadow-tactile hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+            >
+              Generate Report
+            </button>
+          )}
         </div>
       </div>
     </div>

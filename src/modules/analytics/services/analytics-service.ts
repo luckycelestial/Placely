@@ -629,6 +629,7 @@ export async function getLeaderboardData(options?: {
       name: s.name,
       department: s.department,
       year: s.year,
+      avatar_url: s.avatar_url || null,
     })),
     profiles: dataset.profiles.map((p) => ({
       student_id: mapStudentId(p.student_id),

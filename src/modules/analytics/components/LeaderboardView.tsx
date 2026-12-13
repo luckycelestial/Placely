@@ -15,6 +15,7 @@ import { DEFAULT_DEPARTMENTS } from "@/shared/constants/departments";
 import { apiCall } from "@/shared/api-client";
 import { Sk } from "@/shared/components/ui/skeleton";
 import { ExportDropdown } from "@/shared/components/ui/ExportDropdown";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import { toast } from "sonner";
 
 interface StudentLeaderboardRow {
@@ -22,6 +23,7 @@ interface StudentLeaderboardRow {
   name: string;
   department: string;
   year: number;
+  avatarUrl?: string | null;
   leetcodeCount: number;
   projectsCount: number;
   offersCount: number;
@@ -75,6 +77,7 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
             name: s.name || "Unknown Student",
             department: s.department || "N/A",
             year: Number(s.year) || 2026,
+            avatarUrl: s.avatar_url || null,
             leetcodeCount: profile?.leetcode_count || 0,
             projectsCount: projectCountByStudent.get(s.id) || 0,
             offersCount: offerCountByStudent.get(s.id) || 0,
@@ -244,17 +247,17 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-border-subtle gap-5 sm:gap-8 pt-2 overflow-x-auto no-scrollbar">
+      <div className="grid grid-cols-3 sm:flex border-b border-border-subtle gap-1 sm:gap-8 pt-2">
         {[
-          { id: "coding", label: "Coding stats", icon: <LuCode size={16} /> },
-          { id: "drives", label: "Placement Drive", icon: <LuBriefcase size={16} /> },
-          { id: "projects", label: "Project count", icon: <LuFolder size={16} /> }
+          { id: "coding", label: "Coding stats", icon: <LuCode size={15} /> },
+          { id: "drives", label: "Placement Drive", icon: <LuBriefcase size={15} /> },
+          { id: "projects", label: "Project count", icon: <LuFolder size={15} /> }
         ].map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id as "coding" | "drives" | "projects")}
             className={cn(
-              "pb-4 text-xs font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-all cursor-pointer shrink-0 whitespace-nowrap",
+              "pb-3 sm:pb-4 px-1 sm:px-0 text-[10px] sm:text-xs font-black uppercase tracking-tight sm:tracking-widest flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2 border-b-2 transition-all cursor-pointer text-center",
               tab === t.id
                 ? "border-primary text-primary"
                 : "border-transparent text-muted hover:text-foreground"
@@ -285,30 +288,28 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
             Filters:
           </div>
           
-          <div className="flex items-center gap-2 bg-background border border-border-subtle px-3 py-1.5 rounded-xl">
-            <span className="text-[10px] font-black uppercase text-muted tracking-widest">Dept</span>
-            <select
+          <div className="flex items-center gap-1.5 bg-background border border-border-subtle px-3 py-1.5 rounded-xl">
+            <span className="text-[10px] font-black uppercase text-muted tracking-widest shrink-0">Dept</span>
+            <SearchableSelect
+              options={departments.map(d => ({ value: d, label: d }))}
               value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="bg-transparent border-none text-xs font-bold text-foreground focus:outline-none outline-none cursor-pointer"
-            >
-              {departments.map(d => (
-                <option key={d} value={d} className="bg-surface text-foreground font-sans">{d}</option>
-              ))}
-            </select>
+              onChange={setDeptFilter}
+              searchable={false}
+              className="w-24"
+              triggerClassName="!bg-transparent !border-0 !p-0 !shadow-none text-xs font-bold"
+            />
           </div>
 
-          <div className="flex items-center gap-2 bg-background border border-border-subtle px-3 py-1.5 rounded-xl">
-            <span className="text-[10px] font-black uppercase text-muted tracking-widest">Batch</span>
-            <select
+          <div className="flex items-center gap-1.5 bg-background border border-border-subtle px-3 py-1.5 rounded-xl">
+            <span className="text-[10px] font-black uppercase text-muted tracking-widest shrink-0">Batch</span>
+            <SearchableSelect
+              options={batches.map(b => ({ value: b, label: b }))}
               value={batchFilter}
-              onChange={(e) => setBatchFilter(e.target.value)}
-              className="bg-transparent border-none text-xs font-bold text-foreground focus:outline-none outline-none cursor-pointer"
-            >
-              {batches.map(b => (
-                <option key={b} value={b} className="bg-surface text-foreground font-sans">{b}</option>
-              ))}
-            </select>
+              onChange={setBatchFilter}
+              searchable={false}
+              className="w-20"
+              triggerClassName="!bg-transparent !border-0 !p-0 !shadow-none text-xs font-bold"
+            />
           </div>
           {showExport && (
             <ExportDropdown
@@ -370,8 +371,12 @@ export function LeaderboardView({ showExport = false }: { showExport?: boolean }
                 </div>
 
                 {/* Avatar */}
-                <div className="h-10 w-10 rounded-2xl bg-primary/5 text-primary flex items-center justify-center font-black text-xs shrink-0 group-hover:scale-105 transition-transform border border-border-subtle/50">
-                  {avatar}
+                <div className="h-10 w-10 rounded-2xl bg-primary/5 text-primary flex items-center justify-center font-black text-xs shrink-0 group-hover:scale-105 transition-transform border border-border-subtle/50 overflow-hidden">
+                  {row.avatarUrl ? (
+                    <img src={row.avatarUrl} alt={row.name} className="h-full w-full object-cover" />
+                  ) : (
+                    avatar
+                  )}
                 </div>
 
                 {/* Student Info */}

@@ -1,23 +1,21 @@
 # Placely — Modular Monolith Architecture
 
-Placely is a **Next.js 16 (App Router + Turbopack)** modular monolith backed by **PostgreSQL** (**Prisma 6** + **Supabase Auth**), **Google Drive** document storage, **Cloudflare Turnstile** bot verification, and a PostgreSQL-backed job queue triggered by **Cloudflare Workers** (`workers/placely-worker`).
+Placely is a **Next.js 16 (App Router + Turbopack)** modular monolith deployed on **Vercel**, backed by **Supabase** (**PostgreSQL** with **Prisma 6** + **Supabase Auth**), **Google Drive** for file storage, and **Cloudflare Turnstile** for bot verification (Cloudflare is used only for Turnstile; there is no OCI VM and no Cloudflare R2).
 
 ## System Topology
 
 ```mermaid
 flowchart LR
-  Browser["Browser (Student / Staff / Admin)"] --> Caddy["Caddy Reverse Proxy (TLS)"]
-  Caddy --> Proxy["Next.js 16 src/proxy.ts (Headers + Session Refresh)"]
+  Browser["Browser (Student / Staff / Admin)"] --> Vercel["Vercel Edge & TLS"]
+  Vercel --> Proxy["Next.js 16 src/proxy.ts (Headers + Session Refresh)"]
   Proxy --> Pages["App Router Pages & Layouts"]
   Proxy --> API["API Routes (/api/rpc, /api/auth/session, /api/upload, /api/health/*)"]
   API --> Policies["RPC Policies & Zod Schemas"]
   Policies --> Services["Domain Modules (src/modules/*)"]
   Services --> Prisma["Prisma 6 (Pooled DATABASE_URL)"]
   Prisma --> Postgres["Supabase PostgreSQL"]
-  Services --> Drive["Google Drive API"]
-  Worker["Cloudflare Worker Cron (*/15 * * * *)"] --> CronAPI["POST /api/cron/process-jobs"]
-  CronAPI --> Queue["Queue Runner (FOR UPDATE SKIP LOCKED)"]
-  Queue --> Postgres
+  Services --> Drive["Google Drive API v3"]
+  Browser --> Turnstile["Cloudflare Turnstile (Bot Verification)"]
 ```
 
 ## Directory Structure

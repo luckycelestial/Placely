@@ -167,10 +167,6 @@ export async function syncStudentRow(studentId: string, updatedFields: Record<st
   const profileUpdates: Omit<Prisma.StudentProfileUncheckedCreateInput, 'studentId'> = {};
   let hasProfileChanges = false;
 
-  if ('completeness' in updatedFields) {
-    profileUpdates.profileCompletion = parseInt(String(updatedFields.completeness), 10) || 0;
-    hasProfileChanges = true;
-  }
   if ('verification' in updatedFields) {
     const verMap: Record<string, string> = {
       Verified: 'verified',

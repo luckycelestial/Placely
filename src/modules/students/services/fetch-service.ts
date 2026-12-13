@@ -4,6 +4,7 @@ import { prisma } from '@/infrastructure/database/prisma';
 import { getSystemSettings } from '@/modules/administration/server';
 import { getYearFromBatch, getBatchRangeFromYear, formatYearOfStudy, getBatchDetails } from '@/shared/utils/batch-utils';
 import { findStudentDirectory } from '../repositories/student-repo';
+import { getMissingProfileItems } from '../utils/profile-reminders';
 
 export async function listStudentDirectory(limit: number) {
   return findStudentDirectory(limit);
@@ -158,12 +159,19 @@ export async function getStudents(options: {
         user: { select: { name: true } },
         profiles: {
           select: {
-            profileCompletion: true,
             verificationStatus: true,
             leetcodeCount: true,
             specializations: true,
             placementInterest: true,
+            resumeUrl: true,
+            linkedinUrl: true,
+            githubUrl: true,
           },
+          take: 1,
+        },
+        documents: {
+          where: { documentType: { equals: 'resume', mode: 'insensitive' } },
+          select: { id: true },
           take: 1,
         },
         offers: {
@@ -204,7 +212,17 @@ export async function getStudents(options: {
           : s.placementStatus === 'applied'
             ? 'Applied'
             : 'Unplaced',
-      completeness: prof?.profileCompletion || 0,
+      missing_fields: getMissingProfileItems(
+        {
+          cgpa: s.cgpa !== null ? Number(s.cgpa) : 0,
+          has_resume: s.documents.length > 0,
+          resume_url: prof?.resumeUrl,
+          specializations: prof?.specializations,
+          linkedin_url: prof?.linkedinUrl,
+          github_url: prof?.githubUrl,
+        },
+        { includeProjects: false }
+      ).map((item) => item.shortLabel),
       verification:
         prof?.verificationStatus === 'verified'
           ? 'Verified'
@@ -289,7 +307,7 @@ export async function getAllStudents(options?: {
         cgpa: 0,
         leetcode: 0,
         status: 'Unplaced',
-        completeness: 0,
+        missing_fields: [],
         verification: 'Verified',
         company: 'N/A',
         package_ctc: '',
@@ -324,12 +342,19 @@ export async function getAllStudents(options?: {
       user: { select: { name: true, email: true, phone: true } },
       profiles: {
         select: {
-          profileCompletion: true,
           verificationStatus: true,
           leetcodeCount: true,
           specializations: true,
           workModePreference: true,
+          resumeUrl: true,
+          linkedinUrl: true,
+          githubUrl: true,
         },
+        take: 1,
+      },
+      documents: {
+        where: { documentType: { equals: 'resume', mode: 'insensitive' } },
+        select: { id: true },
         take: 1,
       },
       offers: {
@@ -375,7 +400,18 @@ export async function getAllStudents(options?: {
           : s.placementStatus === 'applied'
             ? 'Applied'
             : 'Unplaced',
-      completeness: prof?.profileCompletion || 0,
+      missing_fields: getMissingProfileItems(
+        {
+          cgpa: s.cgpa !== null ? Number(s.cgpa) : 0,
+          semester_cgpa: (s.semesterCgpa as Record<string, unknown>) || {},
+          has_resume: s.documents.length > 0,
+          resume_url: prof?.resumeUrl,
+          specializations: prof?.specializations,
+          linkedin_url: prof?.linkedinUrl,
+          github_url: prof?.githubUrl,
+        },
+        { includeProjects: false }
+      ).map((item) => item.shortLabel),
       verification:
         prof?.verificationStatus === 'verified'
           ? 'Verified'
@@ -395,6 +431,12 @@ export async function getStudentProfile(studentId: string) {
     include: {
       user: { select: { id: true, name: true, email: true, phone: true, avatarUrl: true } },
       profiles: true,
+      projects: { select: { id: true }, take: 1 },
+      documents: {
+        where: { documentType: { equals: 'resume', mode: 'insensitive' } },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
   if (!s) return null;
@@ -426,6 +468,8 @@ export async function getStudentProfile(studentId: string) {
     active_arrears: s.activeArrears,
     history_of_backlogs: s.historyOfBacklogs,
     semester_cgpa: s.semesterCgpa,
+    has_resume: s.documents.length > 0,
+    projects_count: s.projects.length,
     created_at: s.createdAt.toISOString(),
     updated_at: s.updatedAt.toISOString(),
     deleted_at: s.deletedAt ? s.deletedAt.toISOString() : null,
@@ -445,7 +489,6 @@ export async function getStudentProfile(studentId: string) {
       linkedin_url: p.linkedinUrl,
       github_url: p.githubUrl,
       portfolio_url: p.portfolioUrl,
-      profile_completion: p.profileCompletion,
       verification_status: p.verificationStatus,
       leetcode_count: p.leetcodeCount,
       specializations: p.specializations,

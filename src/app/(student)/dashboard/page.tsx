@@ -11,7 +11,7 @@ import {
 } from "react-icons/lu";
 import Link from "next/link";
 import { StatCard } from "@/shared/components/ui/stat-card";
-import { ProfileCompleteness } from "@/modules/students";
+import { ProfileReminder, getMissingProfileItems } from "@/modules/students";
 import { ActiveDrives } from "@/modules/placements";
 import { isStudentInAudience } from "@/modules/communications";
 import { db } from "@/shared/api-client";
@@ -21,11 +21,21 @@ import { getBatchRangeFromYear } from "@/shared/utils";
 
 
 interface StudentProfile {
+  id?: string;
   name?: string;
+  cgpa?: number | null;
+  semester_cgpa?: Record<string, unknown> | null;
+  has_resume?: boolean;
+  projects_count?: number;
   users?: {
     name?: string;
   };
-  profile_completion?: number;
+  student_profiles?: Array<{
+    resume_url?: string | null;
+    specializations?: unknown;
+    linkedin_url?: string | null;
+    github_url?: string | null;
+  }>;
 }
 
 export default function DashboardPage() {
@@ -135,18 +145,31 @@ export default function DashboardPage() {
   );
 
   const firstName = (profile?.name || profile?.users?.name)?.split(' ')[0] || 'Student';
+  const nestedProfile = Array.isArray(profile?.student_profiles) ? profile.student_profiles[0] : undefined;
+  const missingItems = profile
+    ? getMissingProfileItems({
+        cgpa: profile.cgpa,
+        semester_cgpa: profile.semester_cgpa,
+        has_resume: profile.has_resume,
+        projects_count: profile.projects_count,
+        resume_url: nestedProfile?.resume_url,
+        specializations: nestedProfile?.specializations,
+        linkedin_url: nestedProfile?.linkedin_url,
+        github_url: nestedProfile?.github_url,
+      })
+    : [];
 
   return (
-    <div className="space-y-8 pt-2 pb-6 px-4 max-w-7xl mx-auto">
+    <div className="space-y-8 pt-2 pb-6 px-0 sm:px-4 max-w-7xl mx-auto">
       {/* Welcome Section */}
       <section className="relative">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="flex flex-col gap-2">
-            <h2 className="font-display text-4xl md:text-5xl font-black tracking-tighter text-foreground leading-tight">
+            <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-foreground leading-tight">
               Welcome back, <span className="text-primary">{firstName}.</span>
             </h2>
-            <p className="font-sans text-lg md:text-xl font-medium mt-2 text-muted max-w-2xl leading-relaxed">
-              Your placement journey is <span className="highlight font-bold text-foreground">{profile?.profile_completion || 0}% complete.</span> You&apos;re making incredible progress!
+            <p className="font-sans text-sm sm:text-lg md:text-xl font-medium mt-1 sm:mt-2 text-muted max-w-2xl leading-relaxed">
+              Track active placement drives, applications, and profile details in one place.
             </p>
           </div>
           
@@ -204,15 +227,7 @@ export default function DashboardPage() {
 
         {/* Sidebar Content (Right) */}
         <div className="space-y-8">
-          {/* Profile Metrics */}
-          <ProfileCompleteness 
-            percentage={profile?.profile_completion || 0} 
-            missingItems={(profile?.profile_completion ?? 0) < 100 ? [
-              "Upload latest resume",
-              "Verify phone number",
-              "Add project details"
-            ] : []}
-          />
+          <ProfileReminder studentId={profile?.id} missingItems={missingItems} />
         </div>
       </div>
     </div>

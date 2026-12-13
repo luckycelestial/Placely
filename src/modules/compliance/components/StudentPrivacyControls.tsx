@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { SearchableSelect } from "@/shared/components/ui/SearchableSelect";
 import {
-  LuCheck,
   LuCircleAlert,
   LuClock,
   LuDownload,
@@ -153,108 +153,111 @@ export function StudentPrivacyControls() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-2xl border border-border-subtle p-4 space-y-3 bg-background/40">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider">Privacy Notice</span>
-                  <span className="text-[11px] font-bold text-muted">
-                    v{consent?.currentVersions.privacy_notice ?? "—"}
-                  </span>
-                </div>
-                <p className="text-xs text-muted">
-                  Status:{" "}
-                  <strong className={consent?.privacyAccepted ? "text-emerald-600" : "text-amber-600"}>
-                    {consent?.privacyAccepted ? "Accepted" : "Pending Acknowledgement"}
-                  </strong>
-                </p>
-                {!consent?.privacyAccepted && (
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => handleRecordConsent("privacy_notice", true)}
-                    className="w-full rounded-xl bg-primary text-white py-2 px-3 text-xs font-bold hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {busyAction === "consent:privacy_notice" ? "Recording..." : "Accept Privacy Policy"}
-                  </button>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-border-subtle p-4 space-y-3 bg-background/40">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider">Terms of Service</span>
-                  <span className="text-[11px] font-bold text-muted">
-                    v{consent?.currentVersions.terms_of_service ?? "—"}
-                  </span>
-                </div>
-                <p className="text-xs text-muted">
-                  Status:{" "}
-                  <strong className={consent?.termsAccepted ? "text-emerald-600" : "text-amber-600"}>
-                    {consent?.termsAccepted ? "Accepted" : "Pending Acknowledgement"}
-                  </strong>
-                </p>
-                {!consent?.termsAccepted && (
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => handleRecordConsent("terms_of_service", true)}
-                    className="w-full rounded-xl bg-primary text-white py-2 px-3 text-xs font-bold hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {busyAction === "consent:terms_of_service" ? "Recording..." : "Accept Terms"}
-                  </button>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-border-subtle p-4 space-y-3 bg-background/40">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider">Optional Analytics</span>
-                  <span className="text-[11px] font-bold text-muted">
-                    v{consent?.currentVersions.optional_analytics ?? "—"}
-                  </span>
-                </div>
-                <p className="text-xs text-muted">
-                  Status:{" "}
-                  <strong>{consent?.optionalAnalyticsGranted ? "Opted In" : "Opted Out"}</strong>
-                </p>
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() =>
-                    handleRecordConsent("optional_analytics", !consent?.optionalAnalyticsGranted)
-                  }
-                  className="w-full rounded-xl border border-border-subtle bg-surface py-2 px-3 text-xs font-bold hover:border-primary/40 transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  {busyAction === "consent:optional_analytics"
-                    ? "Saving..."
-                    : consent?.optionalAnalyticsGranted
-                    ? "Withdraw Optional Consent"
-                    : "Opt In (Optional)"}
-                </button>
-              </div>
-            </div>
-
-            {consent && consent.records.length > 0 && (
-              <div className="space-y-2 pt-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">Consent History</p>
-                <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-background/30">
-                  {consent.records.map((rec) => (
-                    <div key={rec.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <LuCheck size={14} className={rec.granted && !rec.revokedAt ? "text-emerald-600" : "text-muted"} />
-                        <span className="font-bold">{rec.policyType}</span>
-                        <span className="text-muted">v{rec.policyVersion}</span>
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-surface border border-border-subtle text-muted">
-                          {rec.consentCategory}
+              {(() => {
+                const privacyRecord = consent?.records.find((r) => r.policyType === "privacy_notice" && r.granted && !r.revokedAt);
+                const termsRecord = consent?.records.find((r) => r.policyType === "terms_of_service" && r.granted && !r.revokedAt);
+                const analyticsRecord = consent?.records.find((r) => r.policyType === "optional_analytics");
+                return (
+                  <>
+                    <div className="rounded-2xl border border-border-subtle p-4 space-y-3 bg-background/40">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider">Privacy Notice</span>
+                        <span className="text-[11px] font-bold text-muted">
+                          v{consent?.currentVersions.privacy_notice ?? "—"}
                         </span>
                       </div>
-                      <span className="text-muted">
-                        {rec.revokedAt
-                          ? `Revoked ${new Date(rec.revokedAt).toLocaleDateString()}`
-                          : `Accepted ${new Date(rec.acceptedAt).toLocaleDateString()}`}
-                      </span>
+                      <p className="text-xs text-muted">
+                        Status:{" "}
+                        <strong className={consent?.privacyAccepted ? "text-emerald-600" : "text-amber-600"}>
+                          {consent?.privacyAccepted ? "Accepted" : "Pending Acknowledgement"}
+                        </strong>
+                        {consent?.privacyAccepted && privacyRecord?.acceptedAt && (
+                          <span className="text-[11px] text-muted ml-1.5">
+                            ({new Date(privacyRecord.acceptedAt).toLocaleDateString()})
+                          </span>
+                        )}
+                      </p>
+                      {!consent?.privacyAccepted && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleRecordConsent("privacy_notice", true)}
+                          className="w-full rounded-xl bg-primary text-white py-2 px-3 text-xs font-bold hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {busyAction === "consent:privacy_notice" ? "Recording..." : "Accept Privacy Policy"}
+                        </button>
+                      )}
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
+
+                    <div className="rounded-2xl border border-border-subtle p-4 space-y-3 bg-background/40">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider">Terms of Service</span>
+                        <span className="text-[11px] font-bold text-muted">
+                          v{consent?.currentVersions.terms_of_service ?? "—"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted">
+                        Status:{" "}
+                        <strong className={consent?.termsAccepted ? "text-emerald-600" : "text-amber-600"}>
+                          {consent?.termsAccepted ? "Accepted" : "Pending Acknowledgement"}
+                        </strong>
+                        {consent?.termsAccepted && termsRecord?.acceptedAt && (
+                          <span className="text-[11px] text-muted ml-1.5">
+                            ({new Date(termsRecord.acceptedAt).toLocaleDateString()})
+                          </span>
+                        )}
+                      </p>
+                      {!consent?.termsAccepted && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleRecordConsent("terms_of_service", true)}
+                          className="w-full rounded-xl bg-primary text-white py-2 px-3 text-xs font-bold hover:bg-primary-dark transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {busyAction === "consent:terms_of_service" ? "Recording..." : "Accept Terms"}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl border border-border-subtle p-4 space-y-3 bg-background/40">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider">Optional Analytics</span>
+                        <span className="text-[11px] font-bold text-muted">
+                          v{consent?.currentVersions.optional_analytics ?? "—"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted">
+                        Status:{" "}
+                        <strong>{consent?.optionalAnalyticsGranted ? "Opted In" : "Opted Out"}</strong>
+                        {analyticsRecord && (
+                          <span className="text-[11px] text-muted ml-1.5">
+                            (
+                            {analyticsRecord.revokedAt
+                              ? `Revoked ${new Date(analyticsRecord.revokedAt).toLocaleDateString()}`
+                              : `Accepted ${new Date(analyticsRecord.acceptedAt).toLocaleDateString()}`}
+                            )
+                          </span>
+                        )}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busyAction !== null}
+                        onClick={() =>
+                          handleRecordConsent("optional_analytics", !consent?.optionalAnalyticsGranted)
+                        }
+                        className="w-full rounded-xl border border-border-subtle bg-surface py-2 px-3 text-xs font-bold hover:border-primary/40 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {busyAction === "consent:optional_analytics"
+                          ? "Saving..."
+                          : consent?.optionalAnalyticsGranted
+                          ? "Withdraw Optional Consent"
+                          : "Opt In (Optional)"}
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
           </div>
 
           {/* Personal Data Export */}
@@ -309,20 +312,22 @@ export function StudentPrivacyControls() {
             ) : (
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="space-y-1 text-xs font-bold">
-                    <span className="text-muted uppercase tracking-wider">Scope</span>
-                    <select
+                  <label className="space-y-1 text-xs font-bold block">
+                    <span className="text-muted uppercase tracking-wider block">Scope</span>
+                    <SearchableSelect
                       value={erasureScope}
-                      onChange={(e) =>
+                      searchable={false}
+                      onChange={(val) =>
                         setErasureScope(
-                          e.target.value as "personal_profile_and_documents" | "full_account_anonymization"
+                          val as "personal_profile_and_documents" | "full_account_anonymization"
                         )
                       }
-                      className="w-full rounded-xl border border-border-subtle bg-background px-3 py-2.5 text-sm font-medium"
-                    >
-                      <option value="personal_profile_and_documents">Personal Profile &amp; Documents</option>
-                      <option value="full_account_anonymization">Full Account Anonymization</option>
-                    </select>
+                      options={[
+                        { value: "personal_profile_and_documents", label: "Personal Profile & Documents" },
+                        { value: "full_account_anonymization", label: "Full Account Anonymization" },
+                      ]}
+                      triggerClassName="bg-background rounded-xl py-2.5 px-3 text-sm font-medium"
+                    />
                   </label>
                   <label className="space-y-1 text-xs font-bold">
                     <span className="text-muted uppercase tracking-wider">Reason (Optional)</span>

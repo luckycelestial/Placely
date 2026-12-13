@@ -69,6 +69,7 @@ interface HeaderStudentProfile {
   name?: string;
   users?: {
     name?: string;
+    avatar_url?: string | null;
   };
 }
 
@@ -438,7 +439,11 @@ export function AppHeader({ role, studentId, onSignOut }: AppHeaderProps) {
                   <p className="text-[10px] font-bold text-primary uppercase mt-1">Student</p>
                 </div>
                 <div className="h-9 w-9 md:h-10 md:w-10 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center font-display text-sm font-bold text-primary overflow-hidden uppercase">
-                  {studentInitial}
+                  {student?.users?.avatar_url ? (
+                    <img src={student.users.avatar_url} alt={studentDisplayName} className="h-full w-full object-cover" />
+                  ) : (
+                    studentInitial
+                  )}
                 </div>
               </button>
             )}

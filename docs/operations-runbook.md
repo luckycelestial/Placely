@@ -1,33 +1,23 @@
 # Placely — Operations, Monitoring & Recovery Runbook
 
 ## 1. Architecture Overview
-- **Application**: Next.js 16 (`next start -p 3000`) managed by PM2 (`ecosystem.config.cjs`).
-- **Reverse Proxy & TLS**: Caddy (`Caddyfile`) terminating HTTPS and proxying to `127.0.0.1:3000`.
-- **Database & Auth**: Supabase PostgreSQL + Supabase Auth (GoTrue).
+- **Application Hosting**: **Vercel** (Next.js 16 App Router serverless functions & edge network).
+- **Database & Auth**: **Supabase PostgreSQL** + **Supabase Auth** (GoTrue).
   - Application runtime (`DATABASE_URL`): Supabase Transaction Pooler (port `6543`, `?pgbouncer=true`).
   - Prisma migrations (`DIRECT_URL`): Direct PostgreSQL connection (port `5432`).
-- **Background Jobs**: PostgreSQL `background_jobs` table (`FOR UPDATE SKIP LOCKED`) triggered every 15 minutes by `workers/placely-worker` (Cloudflare Worker) via `POST /api/cron/process-jobs`.
+- **File Storage**: **Google Drive API v3** via service account (no Cloudflare R2).
+- **Bot Protection**: **Cloudflare Turnstile** (Cloudflare is used only for Turnstile).
+- **Background Jobs**: PostgreSQL `background_jobs` table (`FOR UPDATE SKIP LOCKED`) processed via `POST /api/cron/process-jobs`.
 
 ---
 
-## 2. Initial Deployment & Reload
-```bash
-# 1. Install & build
-npm ci --legacy-peer-deps
-npx prisma generate
-npx prisma migrate deploy   # Uses DIRECT_URL
-npm run build
-
-# 2. Start or gracefully reload via PM2
-pm2 start ecosystem.config.cjs --env production
-pm2 reload placely --update-env
-pm2 save
-```
-
-### Graceful Shutdown
-- PM2 sends `SIGINT`/`SIGTERM` with `kill_timeout: 10000` (10 seconds).
-- `src/infrastructure/database/prisma.ts` registers `SIGTERM`/`SIGINT` handlers to call `prisma.$disconnect()`.
-- Single-instance fork mode (`instances: 1`, `max_memory_restart: "750M"`) prevents restart loops and preserves in-memory single-flight refresh deduplication and rate limiting.
+## 2. Deployment & Updates
+- Production deploys automatically from `main` via **Vercel Git Integration** (running `npm run build`: `prisma generate && next build`).
+- Apply database migrations against production using `DIRECT_URL`:
+  ```bash
+  npx prisma migrate deploy
+  ```
+- Environment variables are managed in the **Vercel Dashboard** (Project Settings -> Environment Variables).
 
 ---
 
@@ -41,14 +31,9 @@ pm2 save
 ---
 
 ## 4. Log Inspection
-```bash
-# Application structured JSON logs (PM2)
-pm2 logs placely --lines 200
+- **Application Logs**: Inspect runtime logs in the **Vercel Dashboard** (Deployments -> Logs) or via `vercel logs <deployment-url>`.
+- **Database & Auth Logs**: Inspect PostgreSQL and GoTrue logs in the **Supabase Dashboard**.
 
-# Caddy HTTP access logs & TLS status
-sudo journalctl -u caddy -n 100 --no-pager
-sudo tail -n 100 /var/log/caddy/placely-access.log
-```
 All server logs emitted by `logStructured` are JSON-formatted with `timestamp`, `severity`, `correlationId`, `operation`, `durationMs`, and redacted error context (tokens, cookies, passwords, emails, and JWTs are masked).
 
 ---
@@ -60,8 +45,6 @@ All server logs emitted by `logStructured` are JSON-formatted with `timestamp`, 
 | :--- | :--- | :--- | :--- |
 | `https://<domain>/api/health/ready` | Every 5 min | 2 consecutive non-200 responses | Admin email / Slack webhook |
 | `https://<domain>/api/health/live` | Every 5 min | Connection timeout (>10s) | Admin email |
-| SSL Certificate Expiry | Daily | < 14 days remaining | UptimeRobot / Caddy logs |
-| VM Disk & Memory (`df -h`, `free -m`) | Every 15 min (host cron) | Disk > 85% or RAM > 90% | Admin alert |
 | Background Job Failures | Admin dashboard / `getInfrastructureMetrics` | `queue.failed > 0` | Admin console |
 
 ---
@@ -98,11 +81,10 @@ All server logs emitted by `logStructured` are JSON-formatted with `timestamp`, 
 ---
 
 ## 8. Rollback, Release Safety & Emergency Recovery
-- **Automated Deploy & Rollback Scripts**:
-  - Deploy: `./scripts/deploy-oci.sh [commit-or-tag]` (set `APPLY_MIGRATIONS=true` only after verifying a backup). Note: single-instance PM2 fork mode (`instances: 1`) has a brief restart window (~1–3s) during reload.
-  - Rollback: `./scripts/rollback-oci.sh <previous-commit-or-tag>` (rolls back application code without dropping database columns or deleting data; prefer backward-compatible expand-and-contract migrations).
+- **Vercel Instant Rollback**:
+  - In the **Vercel Dashboard**, select the previous known-good deployment and click **Promote to Production** (or revert the commit on `main` and push).
+  - Never drop database columns or delete data during an app rollback; prefer backward-compatible expand-and-contract migrations.
 - **Manual GitHub Branch Protection & Supply-Chain Settings**:
-  - Enable branch protection on `main` and `all`: require pull request before merging, require status check `Type Check, Lint, Migrations, Tests & Build` (`.github/workflows/ci.yml`), and block force pushes.
-  - Enable GitHub Dependabot alerts (`.github/dependabot.yml` is configured) and GitHub Secret Scanning / Push Protection (free for public repos; GitHub Advanced Security required for private repos).
-- **SSL Renewal**: Caddy automatically renews Let's Encrypt / ZeroSSL certificates (`sudo caddy validate --config /etc/caddy/Caddyfile` && `sudo systemctl reload caddy`).
-- **Database Unreachable**: Check Supabase project status, verify `DATABASE_URL` pooler limits, and inspect `/api/health/ready` (`503` vs `200`).
+  - Enable branch protection on `main`: require pull request before merging, require status check `Type Check, Lint, Migrations, Tests & Build` (`.github/workflows/ci.yml`), and block force pushes.
+  - Enable GitHub Dependabot alerts (`.github/dependabot.yml` is configured) and GitHub Secret Scanning / Push Protection.
+- **Database Unreachable**: Check Supabase project status, verify `DATABASE_URL` pooler limits in Vercel environment variables, and inspect `/api/health/ready` (`503` vs `200`).

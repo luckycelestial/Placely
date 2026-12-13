@@ -317,7 +317,7 @@ export default function ProfilePage() {
   const preferredLocations = profile.preferred_locations || [];
 
   return (
-    <div className="space-y-12 max-w-7xl pt-2 pb-10 px-4 mx-auto">
+    <div className="space-y-6 sm:space-y-12 max-w-7xl pt-2 pb-10 px-0 sm:px-4 mx-auto">
       {/* ── Master Profile Card ── */}
       <ProfileHeaderCard
         student={student}
@@ -344,10 +344,13 @@ export default function ProfilePage() {
       />
 
       {/* ── Academic Performance ── */}
-      <AcademicScoresCard academics={student} />
+      <div id="academics" className="scroll-mt-20">
+        <AcademicScoresCard academics={student} />
+      </div>
 
       {/* ── Placement Preferences ── */}
-      <CareerPreferencesCard
+      <div id="preferences" className="scroll-mt-20">
+        <CareerPreferencesCard
         student={student}
         preferredRoles={preferredRoles}
         preferredLocations={preferredLocations}
@@ -366,10 +369,12 @@ export default function ProfilePage() {
         isSavingPrefs={isSavingPrefs}
         handleSavePrefs={handleSavePrefs}
         handleCancelPrefs={handleCancelPrefs}
-      />
+        />
+      </div>
 
       {/* ── Professional Links ── */}
-      <ProfessionalLinksCard
+      <div id="links" className="scroll-mt-20">
+        <ProfessionalLinksCard
         profile={profile}
         isEditingLinks={isEditingLinks}
         setIsEditingLinks={setIsEditingLinks}
@@ -384,7 +389,8 @@ export default function ProfilePage() {
         setLeetcodeUrl={setLeetcodeUrl}
         portfolioUrl={portfolioUrl}
         setPortfolioUrl={setPortfolioUrl}
-      />
+        />
+      </div>
     </div>
   );
 }

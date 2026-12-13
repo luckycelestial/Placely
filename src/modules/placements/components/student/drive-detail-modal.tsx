@@ -17,6 +17,7 @@ import {
 } from "react-icons/lu";
 import { useRouter } from "next/navigation";
 import { cn } from "@/shared/utils/cn";
+import { formatPackageLpa } from "@/shared/utils/format-utils";
 import type { Drive, ResolvedState, StudentInfo } from "@/modules/eligibility";
 
 interface DriveDetailModalProps {
@@ -92,7 +93,7 @@ export function DriveDetailModal({
                 <LuTrendingUp size={12} className="text-primary" />
                 Package
               </p>
-              <p className="font-display text-xl font-black text-primary">{drive.package_ctc}</p>
+              <p className="font-display text-xl font-black text-primary">{formatPackageLpa(drive.package_ctc)}</p>
             </div>
             <div className="p-6 rounded-[24px] bg-background border border-border-subtle shadow-sm">
               <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1 flex items-center gap-2">

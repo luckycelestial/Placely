@@ -10,7 +10,8 @@
     "lint": "eslint",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "test:smoke": "tsx --conditions=react-server --test tests/smoke.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:pull-prod": "bash scripts/pull-prod-to-local.sh"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

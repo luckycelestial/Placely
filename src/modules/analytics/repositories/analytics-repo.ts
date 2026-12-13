@@ -236,7 +236,7 @@ export async function findLeaderboardDataset(options?: {
       ...(options?.department ? { department: options.department } : {}),
       ...(options?.year ? { year: options.year } : {}),
     },
-    select: { id: true, name: true, department: true, year: true },
+    select: { id: true, name: true, department: true, year: true, user: { select: { avatarUrl: true } } },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
     take: limit,
     skip: offset,
@@ -278,6 +278,7 @@ export async function findLeaderboardDataset(options?: {
       name: s.name,
       department: s.department,
       year: s.year,
+      avatar_url: s.user?.avatarUrl || null,
     })),
     profiles: profiles.map((p) => ({
       student_id: p.studentId,

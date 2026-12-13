@@ -66,7 +66,6 @@ export function ProfileHeaderCard({
 }: ProfileHeaderCardProps) {
   const profile = student?.student_profiles?.[0] || student?.student_profiles || {};
   const contacts = student || {};
-  const completionPercentage = profile.profile_completion || student?.profile_completion || 0;
 
   const range = getBatchRangeFromYear(student?.year);
   const startYear = range.startYear;
@@ -157,38 +156,6 @@ export function ProfileHeaderCard({
                 {dobFormatted && <Chip icon={LuCalendar} label="DOB" value={dobFormatted} />}
                 <Chip icon={LuGraduationCap} label="CGPA" value={`${aggregateCgpa} / 10`} highlight />
               </div>
-
-              {/* Desktop Completeness Bar */}
-              <div className="hidden lg:block mt-8 max-w-sm">
-                <div className="flex justify-between items-end mb-2">
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted/60">
-                    Profile Completeness
-                  </span>
-                  <span className="text-xl font-display font-black text-primary">{completionPercentage}%</span>
-                </div>
-                <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border-subtle">
-                  <div
-                    className="h-full bg-primary transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(255,56,60,0.2)]"
-                    style={{ width: `${completionPercentage}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Mobile Completeness Bar (below photo + name/info row) */}
-          <div className="lg:hidden w-full pt-1">
-            <div className="flex justify-between items-end mb-1.5">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted/60">
-                Profile Completeness
-              </span>
-              <span className="text-sm font-display font-black text-primary">{completionPercentage}%</span>
-            </div>
-            <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border-subtle">
-              <div
-                className="h-full bg-primary transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(255,56,60,0.2)]"
-                style={{ width: `${completionPercentage}%` }}
-              />
             </div>
           </div>
 

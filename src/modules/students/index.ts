@@ -42,5 +42,11 @@ export { ProfileHeaderCard } from './components/profile/ProfileHeaderCard';
 export { AcademicScoresCard } from './components/profile/AcademicScoresCard';
 export { CareerPreferencesCard } from './components/profile/CareerPreferencesCard';
 export { ProfessionalLinksCard } from './components/profile/ProfessionalLinksCard';
-export { ProfileCompleteness } from './components/profile/ProfileCompleteness';
+export { ProfileReminder } from './components/profile/ProfileReminder';
 export { ProfileSection } from './components/profile/ProfileSection';
+export {
+  getMissingProfileItems,
+  hasProvidedUrl,
+  type ProfileMissingItem,
+  type ProfileReminderSource,
+} from './utils/profile-reminders';
