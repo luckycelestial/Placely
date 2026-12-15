@@ -75,6 +75,29 @@ export interface AdminStudent {
   package_ctc?: string | number;
   eligible: boolean;
   reason?: string;
+  jdMatch?: {
+    matchPercent: number;
+    matchedSkills: string[];
+    missingSkills: string[];
+    matchedProjectCount: number;
+  };
+}
+
+export interface JdFilterInput {
+  jdText?: string;
+  skills?: string[];
+  minCgpa?: number;
+  maxArrears?: number;
+  dept?: string;
+  status?: string;
+  minMatchPercent?: number;
+}
+
+export interface JdFilterResponse {
+  students: AdminStudent[];
+  extractedSkills: string[];
+  detectedMinCgpa?: number;
+  detectedMaxArrears?: number;
 }
 
 export type SortField = 'name' | 'dept' | 'cgpa' | 'technical' | 'profile' | 'status';

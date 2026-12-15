@@ -41,7 +41,7 @@ function getSetCookies(res: Response): string[] {
 
 async function createRealTestUser(role: "admin" | "student") {
   const unique = `sess_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `TestPass!_${unique}`;
 
   const { data: created, error: createErr } = await serverDb.auth.admin.createUser({

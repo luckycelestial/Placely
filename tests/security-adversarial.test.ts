@@ -14,7 +14,7 @@ dotenv.config({ path: ".env" });
 
 async function createSecUser(role: "student" | "staff" | "admin") {
   const unique = `sec_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `SecPass!_${unique}`;
 
   const { data: created, error } = await serverDb.auth.admin.createUser({

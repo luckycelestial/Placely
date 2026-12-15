@@ -171,6 +171,19 @@ export const RPC_ARG_SCHEMAS: Record<string, z.ZodType<unknown[]>> = {
   getSystemSettings: noArgsSchema,
   getSettingByKey: z.tuple([nonEmptyStr.max(120), z.unknown().optional()]),
   getStudents: z.tuple([paginationObjectSchema.optional()]),
+  matchStudentsByJd: z.tuple([
+    z
+      .object({
+        jdText: z.string().max(15_000).optional(),
+        skills: z.array(nonEmptyStr.max(60)).max(50).optional(),
+        minCgpa: z.coerce.number().min(0).max(10).optional(),
+        maxArrears: z.coerce.number().int().min(0).max(50).optional(),
+        dept: z.string().max(200).optional(),
+        status: z.string().max(50).optional(),
+        minMatchPercent: z.coerce.number().min(0).max(100).optional(),
+      })
+      .strict(),
+  ]),
   getDrives: z.tuple([z.record(z.string(), z.unknown()).optional()]),
   getCompanies: noArgsSchema,
   getDistinctBatches: noArgsSchema,

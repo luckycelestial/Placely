@@ -38,3 +38,5 @@ export {
   updateStudentProject,
   deleteStudentProject,
 } from './services/projects-service';
+
+export { matchStudentsByJd } from './services/jd-filter-service';

@@ -11,8 +11,8 @@ Files are organized lazily on first upload using authoritative PostgreSQL studen
 ```text
 Root (GOOGLE_DRIVE_ROOT_FOLDER_ID)
 └── <Institution> (e.g., SECE from settings / PLACELY_INSTITUTION_NAME)
-    └── <Department> (e.g., AI&DS, CSE, ECE, IT)
-        └── <Batch> (e.g., 2025-2029)
+    └── <Batch> (e.g., 2025-2029)
+        └── <Department> (e.g., AI&DS, CSE, ECE, IT)
             └── <Student Name - Register Number> (e.g., Arun - 25AI001)
                 ├── Resume/
                 ├── Academic Records/

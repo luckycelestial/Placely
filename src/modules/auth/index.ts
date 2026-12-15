@@ -21,4 +21,9 @@ export {
   signOutSession,
 } from "./utils/client-auth";
 
+export {
+  ALLOWED_EMAIL_DOMAIN,
+  isAllowedInstitutionalEmail,
+} from "./utils/domain-policy";
+
 export { TurnstileWidget, type TurnstileWidgetRef } from "./components/TurnstileWidget";

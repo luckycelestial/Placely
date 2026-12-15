@@ -1,6 +1,11 @@
 import "server-only";
 
 export {
+  ALLOWED_EMAIL_DOMAIN,
+  isAllowedInstitutionalEmail,
+} from "./utils/domain-policy";
+
+export {
   AUTH_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   extractCookieToken,

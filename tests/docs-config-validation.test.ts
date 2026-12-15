@@ -42,14 +42,10 @@ test("P1-F Documentation & Configuration Consistency", async (t) => {
       "docs/architecture.md",
       "docs/api.md",
       "docs/operations-runbook.md",
-      "scripts/deploy-oci.sh",
-      "scripts/rollback-oci.sh",
-      "ecosystem.config.cjs",
-      "Caddyfile",
+      "scripts/pull-prod-to-local.sh",
       "eslint.config.mjs",
       "src/proxy.ts",
       "src/server/index.ts",
-      "workers/placely-worker",
       ".env.example",
     ];
     for (const rel of referencedFiles) {

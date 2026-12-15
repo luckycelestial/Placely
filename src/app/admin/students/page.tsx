@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense, useMemo, useCallback } from "react";
-import { LuUpload, LuUserPlus } from "react-icons/lu";
+import { LuFileSearch, LuUpload, LuUserPlus, LuX } from "react-icons/lu";
 import { db } from "@/shared/api-client";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getSystemSettings } from "@/modules/administration";
@@ -19,6 +19,9 @@ import {
   type StudentDetailApplication,
   AddStudentModal,
   StudentImportModal,
+  JdFilterModal,
+  type JdFilterInput,
+  type JdFilterResponse,
 } from "@/modules/students";
 
 function StudentsPageContent() {
@@ -74,6 +77,9 @@ function StudentsPageContent() {
   // Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isJdModalOpen, setIsJdModalOpen] = useState(false);
+  const [isMatchingJd, setIsMatchingJd] = useState(false);
+  const [jdResult, setJdResult] = useState<JdFilterResponse | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<AdminStudent | null>(null);
 
@@ -184,8 +190,10 @@ function StudentsPageContent() {
     }
   };
 
+  const activeSourceStudents = jdResult ? jdResult.students : students;
+
   const filteredStudents = useMemo(() => {
-    const list = students.filter(student => {
+    const list = activeSourceStudents.filter(student => {
       return student.name.toLowerCase().includes(search.toLowerCase()) || 
              student.regNo.toLowerCase().includes(search.toLowerCase());
     });
@@ -220,7 +228,28 @@ function StudentsPageContent() {
       if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [students, search, sortField, sortDirection]);
+  }, [activeSourceStudents, search, sortField, sortDirection]);
+
+  const handleApplyJdFilter = async (input: JdFilterInput) => {
+    setIsMatchingJd(true);
+    try {
+      const res = (await db.matchStudentsByJd({
+        ...input,
+        dept: deptFilter,
+        status: statusFilter,
+      })) as JdFilterResponse;
+      setJdResult(res);
+      setSortField(null);
+      setVisibleCount(25);
+      setIsJdModalOpen(false);
+      toast.success(`Found ${res.students.length} matching student${res.students.length === 1 ? "" : "s"}.`);
+    } catch (error) {
+      console.error("JD filter failed:", error);
+      toast.error("Failed to match students against JD.");
+    } finally {
+      setIsMatchingJd(false);
+    }
+  };
 
   const visibleStudents = useMemo(() => {
     return filteredStudents.slice(0, visibleCount);
@@ -229,7 +258,7 @@ function StudentsPageContent() {
   // Exports
   const fetchAllForExport = async () => {
     try {
-      const data = await fetchAllStudents();
+      const data = jdResult ? jdResult.students : await fetchAllStudents();
       return (data as any[]).filter((student: any) => 
         student.name.toLowerCase().includes(search.toLowerCase()) || 
         student.regNo.toLowerCase().includes(search.toLowerCase())
@@ -259,7 +288,11 @@ function StudentsPageContent() {
         "Status": s.status,
         "Company": s.company,
         "Package (CTC)": s.package_ctc,
-        "Email": s.personal_email
+        "Email": s.personal_email,
+        ...(s.jdMatch ? {
+          "JD Match %": `${s.jdMatch.matchPercent}%`,
+          "Matched Skills": s.jdMatch.matchedSkills.join(", "),
+        } : {}),
       }));
       exportToExcel(exportRows, "Students_Report");
       toast.success("Excel exported successfully!");
@@ -360,6 +393,13 @@ function StudentsPageContent() {
             onExportExcel={handleExportExcel}
             onExportPDF={handleExportPDF}
           />
+          <button
+            onClick={() => setIsJdModalOpen(true)}
+            className="flex items-center gap-2 rounded-xl bg-surface border border-border-subtle px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold shadow-sm hover:border-primary/40 hover:bg-background transition-colors cursor-pointer"
+          >
+            <LuFileSearch size={16} className="text-primary" />
+            JD Filter
+          </button>
           <button 
             onClick={() => setIsBulkModalOpen(true)}
             className="flex items-center gap-2 rounded-xl bg-surface border border-border-subtle px-3.5 sm:px-4 py-2 min-h-[40px] text-xs sm:text-sm font-bold shadow-sm hover:bg-background transition-colors"
@@ -387,6 +427,44 @@ function StudentsPageContent() {
         onApplyFilters={updateFilters}
         allCompanies={allCompanies}
       />
+
+      {/* Active JD Filter Banner */}
+      {jdResult && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3">
+          <div className="space-y-1">
+            <p className="text-xs font-black uppercase tracking-wider text-primary">
+              JD Filter Active • {jdResult.students.length} Matched Student{jdResult.students.length === 1 ? "" : "s"}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {jdResult.extractedSkills.map((skill) => (
+                <span
+                  key={skill}
+                  className="rounded-full bg-surface border border-primary/20 px-2.5 py-0.5 text-[11px] font-bold text-foreground"
+                >
+                  {skill}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsJdModalOpen(true)}
+              className="rounded-xl border border-border-subtle bg-surface px-3 py-1.5 text-xs font-bold hover:bg-background cursor-pointer"
+            >
+              Edit JD
+            </button>
+            <button
+              type="button"
+              onClick={() => setJdResult(null)}
+              className="inline-flex items-center gap-1 rounded-xl bg-surface border border-border-subtle px-3 py-1.5 text-xs font-bold text-muted hover:text-foreground cursor-pointer"
+            >
+              <LuX size={13} />
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Table Section */}
       <StudentTable
@@ -425,6 +503,13 @@ function StudentsPageContent() {
         isOpen={isBulkModalOpen}
         onClose={() => setIsBulkModalOpen(false)}
         onSuccess={loadStudents}
+      />
+
+      <JdFilterModal
+        isOpen={isJdModalOpen}
+        isSubmitting={isMatchingJd}
+        onApply={handleApplyJdFilter}
+        onClose={() => setIsJdModalOpen(false)}
       />
     </div>
   );

@@ -61,7 +61,7 @@ export async function createSyntheticUser(
 ): Promise<SyntheticTestUser> {
   assertLocalSafeEnvironment();
   const unique = `e2e_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `TestPass!_${unique}`;
   const displayName = studentOverrides.name || `E2E ${role.toUpperCase()} ${unique.slice(-4)}`;
 

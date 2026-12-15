@@ -56,6 +56,7 @@ export function buildActionPolicies(services: RpcServiceMap): Record<string, Act
 
     // ── Admin-Only Directory & System Actions ──
     getStudents: { role: "staff" },
+    matchStudentsByJd: { role: "staff" },
 
     // ── Authenticated / Student-Safe Actions ──
     getDrives: {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { setLoggedStudentId, getAuthSession, signOutSession } from "@/modules/auth";
+import { setLoggedStudentId, getAuthSession, signOutSession, isAllowedInstitutionalEmail } from "@/modules/auth";
 import { LuLoader, LuCircleAlert, LuLogOut } from "react-icons/lu";
 
 export default function AuthCallbackPage() {
@@ -23,6 +23,12 @@ export default function AuthCallbackPage() {
         const email = session.user?.email;
         if (!email) {
           setErrorMsg("No email address returned from Google account.");
+          return;
+        }
+
+        if (!isAllowedInstitutionalEmail(email)) {
+          await signOutSession().catch(() => {});
+          setErrorMsg(`Only @sece.ac.in institutional email accounts are allowed (${email} is not permitted).`);
           return;
         }
 

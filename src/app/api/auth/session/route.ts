@@ -10,6 +10,7 @@ import {
   AUTH_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   extractCookieToken,
+  isAllowedInstitutionalEmail,
 } from "@/modules/auth/server";
 
 export const runtime = "nodejs";
@@ -110,6 +111,17 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { authenticated: false, role: "guest", error: "Invalid or expired session token" },
         { status: 401 }
+      );
+    }
+
+    if (!isAllowedInstitutionalEmail(authUser.email)) {
+      return NextResponse.json(
+        {
+          authenticated: false,
+          role: "guest",
+          error: "Only @sece.ac.in institutional email accounts are allowed.",
+        },
+        { status: 403 }
       );
     }
 

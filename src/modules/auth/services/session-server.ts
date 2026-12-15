@@ -10,6 +10,7 @@ import {
   provisionSeceStudentAccount,
 } from "../repositories/user-repo";
 import type { AuthenticatedUser } from "../types";
+import { isAllowedInstitutionalEmail } from "../utils/domain-policy";
 
 export const AUTH_COOKIE_NAME = "placely-access-token";
 export const REFRESH_COOKIE_NAME = "placely-refresh-token";
@@ -219,6 +220,15 @@ export function applyAuthCookiesToResponse(
 }
 
 export async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email">): Promise<AuthenticatedUser | null> {
+  if (!isAllowedInstitutionalEmail(user.email)) {
+    return {
+      id: user.id,
+      email: user.email,
+      role: "guest",
+      studentId: undefined,
+    };
+  }
+
   let dbUser =
     (await findUserById(user.id)) ??
     (user.email ? await findUserByEmail(user.email) : null);

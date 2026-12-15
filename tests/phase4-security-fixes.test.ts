@@ -19,7 +19,7 @@ process.env.TURNSTILE_HOSTNAMES = "localhost,127.0.0.1";
 
 async function createPhase4Student(withConsent = true) {
   const unique = `p4_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `P4Pass!_${unique}`;
 
   const { data: created, error } = await serverDb.auth.admin.createUser({

@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseSeceStudentEmail } from "../src/shared/utils/email-parser";
+import { isAllowedInstitutionalEmail } from "../src/modules/auth/utils/domain-policy";
 import { provisionSeceStudentAccount } from "../src/modules/auth/repositories/user-repo";
 import { prisma } from "../src/infrastructure/database/prisma";
 
@@ -82,6 +83,15 @@ test("parseSeceStudentEmail handles non-student or non-SECE emails safely", () =
   assert.equal(parseSeceStudentEmail("cfi@sece.ac.in"), null);
   assert.equal(parseSeceStudentEmail("placements@sece.ac.in"), null);
   assert.equal(parseSeceStudentEmail("pavithran.poona@gmail.com"), null);
+});
+
+test("isAllowedInstitutionalEmail accepts only @sece.ac.in in standard mode", () => {
+  assert.equal(isAllowedInstitutionalEmail("pavithran.pn2025aids@sece.ac.in"), true);
+  assert.equal(isAllowedInstitutionalEmail("  ADMIN@SECE.AC.IN "), true);
+  assert.equal(isAllowedInstitutionalEmail("user@gmail.com"), false);
+  assert.equal(isAllowedInstitutionalEmail("user@evil-sece.ac.in"), false);
+  assert.equal(isAllowedInstitutionalEmail(""), false);
+  assert.equal(isAllowedInstitutionalEmail(null), false);
 });
 
 test("provisionSeceStudentAccount auto-provisions users, students, and student_profiles for valid SECE student emails", async () => {

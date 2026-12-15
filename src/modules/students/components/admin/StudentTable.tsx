@@ -61,6 +61,11 @@ export function StudentTable({
                     <p className="text-muted text-[11px] font-medium uppercase tracking-wider truncate">{student.regNo}</p>
                   </div>
                 </div>
+                {student.jdMatch && (
+                  <span className="inline-flex items-center rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[11px] font-black text-primary shrink-0">
+                    {student.jdMatch.matchPercent}% Match
+                  </span>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
@@ -229,13 +234,36 @@ export function StudentTable({
                   </td>
                   <td className="px-6 py-4">
                     <div className="flex flex-col gap-1">
-                      <span className="text-xs font-bold text-foreground/90">LC: {student.leetcode || 0}</span>
-                      <div className="flex flex-wrap gap-1 text-[10px] font-medium text-muted">
-                        {(student.specializations || []).slice(0, 2).join(', ')}
-                        {(student.specializations || []).length > 2 && (
-                          <span className="text-muted/60">+{(student.specializations || []).length - 2}</span>
-                        )}
-                      </div>
+                      {student.jdMatch ? (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <span className="inline-flex items-center rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-black text-primary">
+                              {student.jdMatch.matchPercent}% Match
+                            </span>
+                            {student.jdMatch.matchedProjectCount > 0 && (
+                              <span className="text-[10px] font-bold text-emerald-600">
+                                {student.jdMatch.matchedProjectCount} proj
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1 text-[10px] font-medium text-muted">
+                            {student.jdMatch.matchedSkills.slice(0, 3).join(', ')}
+                            {student.jdMatch.matchedSkills.length > 3 && (
+                              <span className="text-muted/60">+{student.jdMatch.matchedSkills.length - 3}</span>
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-xs font-bold text-foreground/90">LC: {student.leetcode || 0}</span>
+                          <div className="flex flex-wrap gap-1 text-[10px] font-medium text-muted">
+                            {(student.specializations || []).slice(0, 2).join(', ')}
+                            {(student.specializations || []).length > 2 && (
+                              <span className="text-muted/60">+{(student.specializations || []).length - 2}</span>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-4">

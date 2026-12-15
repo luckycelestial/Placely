@@ -204,27 +204,8 @@ export async function getOrCreateInstitutionFolder(
   });
 }
 
-export async function getOrCreateDepartmentFolder(
-  institutionFolderId: string,
-  department: string,
-  driveOverride?: DriveClientLike,
-  configOverride?: GoogleDriveConfig
-): Promise<string> {
-  const config = configOverride ?? getGoogleDriveConfig();
-  const drive = getDriveClient(driveOverride);
-  const deptName = sanitizeFolderName(department, "GENERAL");
-  return getOrCreateFolderCore({
-    parentFolderId: institutionFolderId,
-    folderName: deptName,
-    level: "department",
-    scopeKey: `dept:${deptName}`,
-    config,
-    drive,
-  });
-}
-
 export async function getOrCreateBatchFolder(
-  departmentFolderId: string,
+  institutionFolderId: string,
   graduationYear: number,
   driveOverride?: DriveClientLike,
   configOverride?: GoogleDriveConfig
@@ -233,10 +214,29 @@ export async function getOrCreateBatchFolder(
   const drive = getDriveClient(driveOverride);
   const batchLabel = getBatchFolderLabel(graduationYear);
   return getOrCreateFolderCore({
-    parentFolderId: departmentFolderId,
+    parentFolderId: institutionFolderId,
     folderName: batchLabel,
     level: "batch",
-    scopeKey: `batch:${departmentFolderId}:${batchLabel}`,
+    scopeKey: `batch:${institutionFolderId}:${batchLabel}`,
+    config,
+    drive,
+  });
+}
+
+export async function getOrCreateDepartmentFolder(
+  batchFolderId: string,
+  department: string,
+  driveOverride?: DriveClientLike,
+  configOverride?: GoogleDriveConfig
+): Promise<string> {
+  const config = configOverride ?? getGoogleDriveConfig();
+  const drive = getDriveClient(driveOverride);
+  const deptName = sanitizeFolderName(department, "GENERAL");
+  return getOrCreateFolderCore({
+    parentFolderId: batchFolderId,
+    folderName: deptName,
+    level: "department",
+    scopeKey: `dept:${batchFolderId}:${deptName}`,
     config,
     drive,
   });
@@ -320,7 +320,7 @@ export async function getOrCreateCategoryFolder(
 
 /**
  * Resolves the full lazy folder hierarchy for an authoritative DB student record:
- * Root / Institution / Department / Batch / Student / Category
+ * Root / Institution / Batch (Year) / Department / Student / Category
  */
 export async function resolveStudentCategoryFolder(params: {
   studentId: string;
@@ -349,9 +349,9 @@ export async function resolveStudentCategoryFolder(params: {
   const drive = getDriveClient(params.driveOverride);
 
   const instFolderId = await getOrCreateInstitutionFolder(undefined, drive, config);
-  const deptFolderId = await getOrCreateDepartmentFolder(instFolderId, student.department, drive, config);
-  const batchFolderId = await getOrCreateBatchFolder(deptFolderId, student.year, drive, config);
-  const studentFolderId = await getOrCreateStudentFolder(student, batchFolderId, drive, config);
+  const batchFolderId = await getOrCreateBatchFolder(instFolderId, student.year, drive, config);
+  const deptFolderId = await getOrCreateDepartmentFolder(batchFolderId, student.department, drive, config);
+  const studentFolderId = await getOrCreateStudentFolder(student, deptFolderId, drive, config);
 
   const folderCategory = mapCategoryToFolderName(params.category, params.documentType);
   const categoryFolderId = await getOrCreateCategoryFolder(studentFolderId, folderCategory, drive, config);
@@ -383,11 +383,11 @@ export async function moveStudentFolder(params: {
   const gradYear = params.targetGraduationYear ?? student.year;
 
   const instFolderId = await getOrCreateInstitutionFolder(undefined, drive, config);
-  const deptFolderId = await getOrCreateDepartmentFolder(instFolderId, params.targetDepartment, drive, config);
-  const targetBatchFolderId = await getOrCreateBatchFolder(deptFolderId, gradYear, drive, config);
+  const targetBatchFolderId = await getOrCreateBatchFolder(instFolderId, gradYear, drive, config);
+  const targetDeptFolderId = await getOrCreateDepartmentFolder(targetBatchFolderId, params.targetDepartment, drive, config);
 
   if (!student.driveFolderId) {
-    return { moved: false, studentFolderId: null, targetBatchFolderId };
+    return { moved: false, studentFolderId: null, targetBatchFolderId: targetDeptFolderId };
   }
 
   const metaRes = await withDriveRetry(() =>
@@ -402,7 +402,7 @@ export async function moveStudentFolder(params: {
   await withDriveRetry(() =>
     drive.files.update({
       fileId: student.driveFolderId!,
-      addParents: targetBatchFolderId,
+      addParents: targetDeptFolderId,
       removeParents: currentParents || undefined,
       fields: "id, parents",
       supportsAllDrives: true,
@@ -411,12 +411,12 @@ export async function moveStudentFolder(params: {
 
   await prisma.driveFolderCache.updateMany({
     where: { driveFolderId: student.driveFolderId },
-    data: { parentFolderId: targetBatchFolderId },
+    data: { parentFolderId: targetDeptFolderId },
   });
 
   return {
     moved: true,
     studentFolderId: student.driveFolderId,
-    targetBatchFolderId,
+    targetBatchFolderId: targetDeptFolderId,
   };
 }

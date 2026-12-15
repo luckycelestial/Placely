@@ -31,7 +31,7 @@ const anonAuth = createClient(supabaseUrl, anonKey, {
 
 async function createUser(role: "student" | "staff" | "admin") {
   const unique = `p0eh_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `TestPass!_${unique}`;
 
   const { data: created, error } = await adminAuth.auth.admin.createUser({

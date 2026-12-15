@@ -397,7 +397,7 @@ test('RPC Security: transitionApplication requires admin authorization', async (
 
   // 2. Authenticated student caller (real Supabase JWT) must return 403 Forbidden
   const unique = `state_student_${Date.now()}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `TestPass!_${unique}`;
   const { data: created, error: createErr } = await serverDb.auth.admin.createUser({
     email,

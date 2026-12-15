@@ -60,7 +60,7 @@ test("P1-B Database Performance, Integrity & Scalability", async (t) => {
 
   await t.test("Foreign key, uniqueness, soft-delete visibility, and concurrency constraints", async () => {
     const unique = `p1b_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const email = `${unique}@placely.test`;
+    const email = `${unique}@sece.ac.in`;
     const { data: created, error: authErr } = await serverDb.auth.admin.createUser({
       email,
       password: `TestPass!_${unique}`,

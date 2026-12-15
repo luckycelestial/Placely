@@ -165,7 +165,9 @@ export default function TenantEntryPage() {
               </span>
             </div>
             <div className="space-y-1">
-              <h2 className="text-sm sm:text-base font-bold tracking-tight text-muted">Sign in to your account</h2>
+              <h2 className="text-sm sm:text-base font-bold tracking-tight text-muted">
+                Sign in with your <span className="text-foreground">@sece.ac.in</span> account
+              </h2>
             </div>
           </div>
 

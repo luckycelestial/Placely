@@ -8,6 +8,8 @@ export {
   type SortField,
   type CreateStudentInput,
   type RawStudentInput,
+  type JdFilterInput,
+  type JdFilterResponse,
 } from './types';
 
 export { uploadAvatarClient } from './client';
@@ -37,6 +39,7 @@ export {
 } from './components/admin/StudentDetailModal';
 export { AddStudentModal, EditStudentModal } from './components/admin/StudentFormModal';
 export { StudentImportModal } from './components/admin/StudentImportModal';
+export { JdFilterModal } from './components/admin/JdFilterModal';
 
 export { ProfileHeaderCard } from './components/profile/ProfileHeaderCard';
 export { AcademicScoresCard } from './components/profile/AcademicScoresCard';

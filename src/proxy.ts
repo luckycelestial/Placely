@@ -61,7 +61,13 @@ export async function proxy(request: NextRequest) {
   let supabaseOrigin = "https://*.supabase.co";
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     try {
-      supabaseOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin;
+      const parsedUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
+      if (
+        process.env.NODE_ENV !== "production" ||
+        (parsedUrl.hostname !== "127.0.0.1" && parsedUrl.hostname !== "localhost")
+      ) {
+        supabaseOrigin = parsedUrl.origin;
+      }
     } catch {
       // Keep fallback pattern if URL is malformed
     }

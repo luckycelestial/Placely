@@ -21,7 +21,7 @@ async function createRealTestUser(
   }> = {}
 ) {
   const unique = `elig_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const email = `${unique}@placely.test`;
+  const email = `${unique}@sece.ac.in`;
   const password = `TestPass!_${unique}`;
 
   const { data: created, error: createErr } = await serverDb.auth.admin.createUser({

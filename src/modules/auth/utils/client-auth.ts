@@ -50,7 +50,13 @@ export function subscribeToAuthStateChanges(
 export async function signInWithGoogleOAuth(redirectTo: string) {
   return supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo },
+    options: {
+      redirectTo,
+      queryParams: {
+        hd: "sece.ac.in",
+        prompt: "select_account",
+      },
+    },
   });
 }
 
