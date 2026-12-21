@@ -55,6 +55,14 @@ export interface AdminStudent {
   dob?: string;
   email?: string;
   personal_email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+  linkedin_url?: string;
+  github_url?: string;
+  portfolio_url?: string;
   dept: string;
   section?: string;
   year: string;
@@ -70,6 +78,8 @@ export interface AdminStudent {
   specializations: string[];
   missing_fields: string[];
   verification: string;
+  resume_url?: string;
+  avatar_url?: string;
   status: string;
   company?: string;
   package_ctc?: string | number;

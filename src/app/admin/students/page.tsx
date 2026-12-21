@@ -20,6 +20,8 @@ import {
   AddStudentModal,
   StudentImportModal,
   JdFilterModal,
+  StudentExportModal,
+  STUDENT_EXPORT_FIELDS,
   type JdFilterInput,
   type JdFilterResponse,
 } from "@/modules/students";
@@ -78,6 +80,7 @@ function StudentsPageContent() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isJdModalOpen, setIsJdModalOpen] = useState(false);
+  const [exportModalFormat, setExportModalFormat] = useState<"excel" | "pdf" | null>(null);
   const [isMatchingJd, setIsMatchingJd] = useState(false);
   const [jdResult, setJdResult] = useState<JdFilterResponse | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -270,65 +273,50 @@ function StudentsPageContent() {
     }
   };
 
-  const handleExportExcel = async () => {
-    const toastId = toast.loading("Exporting Excel...");
+  const handleConfirmExport = async (selectedKeys: string[], format: "excel" | "pdf") => {
+    const toastId = toast.loading(format === "excel" ? "Exporting Excel..." : "Exporting PDF...");
     try {
       const data = await fetchAllForExport();
       if (data.length === 0) {
         toast.error("No data to export");
         return;
       }
-      const exportRows = (data as any[]).map((s: any) => ({
-        "Name": s.name,
-        "Register Number": s.regNo,
-        "Department": s.dept,
-        "Batch": s.year,
-        "CGPA": s.cgpa,
-        "LeetCode Solved": s.leetcode,
-        "Status": s.status,
-        "Company": s.company,
-        "Package (CTC)": s.package_ctc,
-        "Email": s.personal_email,
-        ...(s.jdMatch ? {
-          "JD Match %": `${s.jdMatch.matchPercent}%`,
-          "Matched Skills": s.jdMatch.matchedSkills.join(", "),
-        } : {}),
-      }));
-      exportToExcel(exportRows, "Students_Report");
-      toast.success("Excel exported successfully!");
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to export Excel");
-    } finally {
-      toast.dismiss(toastId);
-    }
-  };
+      const selectedFields = STUDENT_EXPORT_FIELDS.filter((f) => selectedKeys.includes(f.key));
 
-  const handleExportPDF = async () => {
-    const toastId = toast.loading("Exporting PDF...");
-    try {
-      const data = await fetchAllForExport();
-      if (data.length === 0) {
-        toast.error("No data to export");
-        return;
+      if (format === "excel") {
+        const exportRows = (data as AdminStudent[]).map((s) => {
+          const row: Record<string, string | number> = {};
+          for (const field of selectedFields) {
+            row[field.label] = field.getValue(s);
+          }
+          if (s.jdMatch) {
+            row["JD Match %"] = `${s.jdMatch.matchPercent}%`;
+            row["Matched Skills"] = s.jdMatch.matchedSkills.join(", ");
+          }
+          return row;
+        });
+        exportToExcel(exportRows, "Students_Report");
+        toast.success("Excel exported successfully!");
+      } else {
+        const headers = [
+          ...selectedFields.map((f) => f.label),
+          ...(jdResult ? ["JD Match %", "Matched Skills"] : []),
+        ];
+        const rows = (data as AdminStudent[]).map((s) => [
+          ...selectedFields.map((f) => String(f.getValue(s) ?? "")),
+          ...(jdResult
+            ? [
+                s.jdMatch ? `${s.jdMatch.matchPercent}%` : "",
+                s.jdMatch ? s.jdMatch.matchedSkills.join(", ") : "",
+              ]
+            : []),
+        ]);
+        await exportToPDF("Students Directory", headers, rows, "Students_Report");
+        toast.success("PDF exported successfully!");
       }
-      const headers = ["Name", "Reg No", "Dept", "Batch", "CGPA", "LeetCode", "Status", "Company", "CTC"];
-      const rows = (data as any[]).map((s: any) => [
-        s.name,
-        s.regNo,
-        s.dept,
-        s.year,
-        String(s.cgpa),
-        String(s.leetcode),
-        s.status,
-        s.company,
-        s.package_ctc || "N/A"
-      ]);
-      await exportToPDF("Students Directory", headers, rows, "Students_Report");
-      toast.success("PDF exported successfully!");
     } catch (error) {
       console.error(error);
-      toast.error("Failed to export PDF");
+      toast.error(`Failed to export ${format.toUpperCase()}`);
     } finally {
       toast.dismiss(toastId);
     }
@@ -390,8 +378,8 @@ function StudentsPageContent() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ExportDropdown
-            onExportExcel={handleExportExcel}
-            onExportPDF={handleExportPDF}
+            onExportExcel={() => setExportModalFormat("excel")}
+            onExportPDF={() => setExportModalFormat("pdf")}
           />
           <button
             onClick={() => setIsJdModalOpen(true)}
@@ -510,6 +498,14 @@ function StudentsPageContent() {
         isSubmitting={isMatchingJd}
         onApply={handleApplyJdFilter}
         onClose={() => setIsJdModalOpen(false)}
+      />
+
+      <StudentExportModal
+        isOpen={exportModalFormat !== null}
+        format={exportModalFormat ?? "excel"}
+        hasJdMatch={Boolean(jdResult)}
+        onConfirm={handleConfirmExport}
+        onClose={() => setExportModalFormat(null)}
       />
     </div>
   );

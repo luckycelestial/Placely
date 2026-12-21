@@ -49,7 +49,7 @@ async function verifyFileAccessAndOwnership(params: {
   userId: string;
   role: string;
   studentId?: string;
-}): Promise<{ allowed: boolean; studentId: string | null; isVerified?: boolean }> {
+}): Promise<{ allowed: boolean; studentId: string | null; isVerified?: boolean; isAvatar?: boolean }> {
   const { fileId, userId, role, studentId } = params;
 
   const doc = await prisma.studentDocument.findFirst({
@@ -88,9 +88,9 @@ async function verifyFileAccessAndOwnership(params: {
 
   if (userAvatar) {
     if (isPrivilegedStaffRole(role as "admin" | "staff" | "student" | "guest")) {
-      return { allowed: true, studentId: null };
+      return { allowed: true, studentId: null, isAvatar: true };
     }
-    return { allowed: userAvatar.id === userId, studentId: null };
+    return { allowed: userAvatar.id === userId, studentId: null, isAvatar: true };
   }
 
   if (profileResume) {
@@ -327,17 +327,36 @@ export async function GET(req: NextRequest) {
       ));
     }
 
+    const etag = `"${fileId}"`;
+    const isCacheableInline = !asAttachment && access.isAvatar;
+    if (isCacheableInline && req.headers.get("if-none-match") === etag) {
+      return withAuthCookies(
+        new NextResponse(null, {
+          status: 304,
+          headers: {
+            "Cache-Control": "private, max-age=31536000, immutable",
+            ETag: etag,
+            "X-Content-Type-Options": "nosniff",
+          },
+        })
+      );
+    }
+
     const { stream, metadata } = await downloadStudentFile(fileId);
     const webStream = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
     const disposition = asAttachment ? "attachment" : "inline";
     const safeName = sanitizeHeaderFilename(metadata.name || "document");
+    const isImageInline = !asAttachment && (access.isAvatar || metadata.mimeType?.startsWith("image/"));
 
     return withAuthCookies(new NextResponse(webStream, {
       status: 200,
       headers: {
         "Content-Type": metadata.mimeType || "application/octet-stream",
         "Content-Disposition": `${disposition}; filename="${safeName}"`,
-        "Cache-Control": "private, no-store, max-age=0",
+        "Cache-Control": isImageInline
+          ? "private, max-age=31536000, immutable"
+          : "private, no-store, max-age=0",
+        ...(isImageInline ? { ETag: etag } : {}),
         "X-Content-Type-Options": "nosniff",
       },
     }));

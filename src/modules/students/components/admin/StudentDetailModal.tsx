@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LuX, LuBriefcase, LuAward, LuTrendingUp, LuUser, LuPencil, LuCheck } from "react-icons/lu";
+import { LuX, LuBriefcase, LuAward, LuTrendingUp, LuUser, LuPencil, LuCheck, LuExternalLink, LuSparkles } from "react-icons/lu";
+import { toast } from "sonner";
+import { generateAndDownloadStudentCard } from "../../utils/student-card-generator";
 import { cn } from "@/shared/utils/cn";
 import { formatPackageLpa } from "@/shared/utils/format-utils";
 import { getBatchRangeFromYear } from "@/shared/utils/batch-utils";
@@ -46,6 +48,7 @@ export function StudentDetailModal({
   onClose,
 }: StudentDetailModalProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isGeneratingCard, setIsGeneratingCard] = useState(false);
   const [draft, setDraft] = useState<AdminStudent | null>(student);
 
   useEffect(() => {
@@ -71,6 +74,20 @@ export function StudentDetailModal({
       leetcode: activeDraft.leetcode,
     });
     setIsEditing(false);
+  };
+
+  const handleGenerateCard = async () => {
+    if (!student) return;
+    setIsGeneratingCard(true);
+    try {
+      await generateAndDownloadStudentCard(student);
+      toast.success("Student spotlight card downloaded!");
+    } catch (err) {
+      console.error("Failed to generate card:", err);
+      toast.error("Failed to generate student card.");
+    } finally {
+      setIsGeneratingCard(false);
+    }
   };
 
   const handleGenerateReport = async () => {
@@ -108,8 +125,12 @@ export function StudentDetailModal({
         {/* Header */}
         <div className="px-8 py-6 border-b border-border-subtle flex items-center justify-between bg-surface sticky top-0 z-10">
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-black text-xl">
-              {student.name.charAt(0)}
+            <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-black text-xl overflow-hidden shrink-0 border border-border-subtle">
+              {student.avatar_url ? (
+                <img src={student.avatar_url} alt={student.name} className="h-full w-full object-cover" />
+              ) : (
+                student.name.charAt(0)
+              )}
             </div>
             <div className="min-w-0">
               {isEditing ? (
@@ -285,7 +306,7 @@ export function StudentDetailModal({
                       onChange={(value) => setDraft({ ...activeDraft, dept: value })}
                     />
                   ) : (
-                    <p className="text-sm font-black">{student.dept} {student.section ? `- Sec ${student.section}` : ''}</p>
+                    <p className="text-sm font-black">{student.dept} {student.section ? `• ${student.section}` : ''}</p>
                   )}
                 </div>
                 <div>
@@ -367,6 +388,27 @@ export function StudentDetailModal({
                 <LuTrendingUp size={14} />
                 Profile Details
               </h4>
+              <div className="mb-3 rounded-2xl border border-border-subtle bg-background/60 px-4 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-muted uppercase tracking-wider">Resume</p>
+                  {student.resume_url ? (
+                    <p className="text-xs font-bold text-foreground truncate">{student.resume_url}</p>
+                  ) : (
+                    <p className="text-xs font-bold text-muted">Not uploaded</p>
+                  )}
+                </div>
+                {student.resume_url && (
+                  <a
+                    href={student.resume_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 border border-primary/20 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/15 shrink-0"
+                  >
+                    Open
+                    <LuExternalLink size={12} />
+                  </a>
+                )}
+              </div>
               {!student.missing_fields || student.missing_fields.length === 0 ? (
                 <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-xs font-bold text-emerald-700">
                   All recommended profile details (CGPA, Resume, Skills, LinkedIn, GitHub) are provided.
@@ -481,12 +523,23 @@ export function StudentDetailModal({
               </button>
             </>
           ) : (
-            <button 
-              onClick={handleGenerateReport}
-              className="w-full py-3 rounded-xl bg-primary text-white font-black text-sm shadow-tactile hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-            >
-              Generate Report
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={isGeneratingCard}
+                onClick={() => void handleGenerateCard()}
+                className="flex-1 py-3 rounded-xl bg-surface border border-border-subtle text-foreground font-black text-sm hover:border-primary/40 hover:bg-background active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <LuSparkles size={16} className="text-primary" />
+                {isGeneratingCard ? "Generating..." : "Generate Card"}
+              </button>
+              <button 
+                onClick={handleGenerateReport}
+                className="flex-1 py-3 rounded-xl bg-primary text-white font-black text-sm shadow-tactile hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+              >
+                Generate Report
+              </button>
+            </>
           )}
         </div>
       </div>

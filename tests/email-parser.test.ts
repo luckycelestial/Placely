@@ -5,7 +5,7 @@ config();
 import crypto from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSeceStudentEmail } from "../src/shared/utils/email-parser";
+import { parseSeceStudentEmail, extractNameFromGoogleDisplayName } from "../src/shared/utils/email-parser";
 import { isAllowedInstitutionalEmail } from "../src/modules/auth/utils/domain-policy";
 import { provisionSeceStudentAccount } from "../src/modules/auth/repositories/user-repo";
 import { prisma } from "../src/infrastructure/database/prisma";
@@ -77,6 +77,14 @@ test("parseSeceStudentEmail parses lateral entry 'l' prefix emails (+3 graduatio
     department: "AI&DS",
     isLateralEntry: false,
   });
+});
+
+test("extractNameFromGoogleDisplayName strips trailing dept token and formats name/initials", () => {
+  assert.equal(extractNameFromGoogleDisplayName("PAVITHRAN P N AIDS", "AI&DS"), "Pavithran P N");
+  assert.equal(extractNameFromGoogleDisplayName("KANISH M B ECE", "ECE"), "Kanish M B");
+  assert.equal(extractNameFromGoogleDisplayName("Aarav Sharma CSE"), "Aarav Sharma");
+  assert.equal(extractNameFromGoogleDisplayName("Sneha Krishnan"), "Sneha Krishnan");
+  assert.equal(extractNameFromGoogleDisplayName(""), null);
 });
 
 test("parseSeceStudentEmail handles non-student or non-SECE emails safely", () => {

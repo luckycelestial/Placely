@@ -40,6 +40,7 @@ export {
 export { AddStudentModal, EditStudentModal } from './components/admin/StudentFormModal';
 export { StudentImportModal } from './components/admin/StudentImportModal';
 export { JdFilterModal } from './components/admin/JdFilterModal';
+export { StudentExportModal, STUDENT_EXPORT_FIELDS } from './components/admin/StudentExportModal';
 
 export { ProfileHeaderCard } from './components/profile/ProfileHeaderCard';
 export { AcademicScoresCard } from './components/profile/AcademicScoresCard';

@@ -166,6 +166,6 @@ export function getOrdinalSuffix(n: number): string {
 }
 
 export function formatYearOfStudy(yearNum: number): string {
-  return `${getRomanYear(yearNum)} Year (${yearNum}${getOrdinalSuffix(yearNum)} Year)`;
+  return `${getRomanYear(yearNum)} Year`;
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/infrastructure/database/prisma";
-import { parseSeceStudentEmail } from "@/shared/utils/email-parser";
+import { parseSeceStudentEmail, extractNameFromGoogleDisplayName } from "@/shared/utils/email-parser";
 import type { UserRole } from "../types";
 
 export interface DbUserRecord {
@@ -86,9 +86,12 @@ export function mapDbRoleToUserRole(dbRole: string | null | undefined): UserRole
 export async function provisionSeceStudentAccount(params: {
   authUserId: string;
   email: string;
+  displayName?: string | null;
 }): Promise<{ user: DbUserRecord; studentId: string } | null> {
   const parsed = parseSeceStudentEmail(params.email);
   if (!parsed) return null;
+  const resolvedName =
+    extractNameFromGoogleDisplayName(params.displayName, parsed.department) ?? parsed.name;
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -106,7 +109,7 @@ export async function provisionSeceStudentAccount(params: {
           data: {
             id: params.authUserId,
             email: parsed.email,
-            name: parsed.name,
+            name: resolvedName,
             role: "student",
             status: "active",
           },
@@ -135,7 +138,7 @@ export async function provisionSeceStudentAccount(params: {
           data: {
             userId: dbUser.id,
             registerNumber: placeholderRegNo,
-            name: parsed.name,
+            name: resolvedName,
             department: parsed.department,
             year: parsed.graduationYear,
             collegeEmail: parsed.email,

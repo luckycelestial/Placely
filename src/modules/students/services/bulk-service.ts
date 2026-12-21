@@ -18,11 +18,8 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
   const processedStudents: RawStudentInput[] = studentsData
     .map((s) => {
       const regNo = String(s.register_number || s.regNo || '').trim();
-      const email = s.email
-        ? String(s.email).trim().toLowerCase()
-        : regNo
-          ? `${regNo}@placely.com`.toLowerCase()
-          : '';
+      const rawEmail = s.email || s.college_email;
+      const email = rawEmail ? String(rawEmail).trim().toLowerCase() : '';
       const parsedEmail = email ? parseSeceStudentEmail(email) : null;
       const name = s.name ? String(s.name).trim() : parsedEmail?.name || `Student ${regNo}`;
       const department = String(s.department || s.dept || parsedEmail?.department || 'General');
@@ -36,40 +33,46 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
         year,
       };
     })
-    .filter((s) => Boolean(s.register_number && s.email));
+    .filter((s) => Boolean(s.register_number));
 
   if (processedStudents.length === 0) return [];
 
-  const emails = processedStudents.map((s) => s.email).filter(Boolean) as string[];
-  const existingUsers = await prisma.user.findMany({
-    where: { email: { in: emails } },
-    select: { id: true, email: true },
-  });
-
+  const emails = Array.from(new Set(processedStudents.map((s) => s.email).filter(Boolean) as string[]));
   const userMap = new Map<string, string>();
-  existingUsers.forEach((u) => userMap.set(u.email.toLowerCase(), u.id));
-
-  const studentsNeedUser = processedStudents.filter((s) => s.email && !userMap.has(s.email.toLowerCase()));
-
-  if (studentsNeedUser.length > 0) {
-    const createdUsers = await prisma.user.createManyAndReturn({
-      data: studentsNeedUser.map((s) => ({
-        name: s.name || 'Student',
-        email: s.email!,
-        role: 'student',
-        status: 'active',
-        phone: s.phone ? String(s.phone) : null,
-      })),
+  if (emails.length > 0) {
+    const existingUsers = await prisma.user.findMany({
+      where: { email: { in: emails } },
       select: { id: true, email: true },
     });
+    existingUsers.forEach((u) => userMap.set(u.email.toLowerCase(), u.id));
 
-    createdUsers.forEach((u) => userMap.set(u.email.toLowerCase(), u.id));
+    const studentsNeedUser = processedStudents.filter((s) => s.email && !userMap.has(s.email.toLowerCase()));
+    const uniqueNewUsers = new Map<string, RawStudentInput>();
+    for (const s of studentsNeedUser) {
+      if (s.email && !uniqueNewUsers.has(s.email)) {
+        uniqueNewUsers.set(s.email, s);
+      }
+    }
+
+    if (uniqueNewUsers.size > 0) {
+      const createdUsers = await prisma.user.createManyAndReturn({
+        data: Array.from(uniqueNewUsers.values()).map((s) => ({
+          name: s.name || 'Student',
+          email: s.email!,
+          role: 'student',
+          status: 'active',
+          phone: s.phone ? String(s.phone) : null,
+        })),
+        select: { id: true, email: true },
+      });
+
+      createdUsers.forEach((u) => userMap.set(u.email.toLowerCase(), u.id));
+    }
   }
 
   const studentsPayload = processedStudents
     .map((s) => {
-      const userId = userMap.get(s.email!.toLowerCase());
-      if (!userId) return null;
+      const userId = s.email ? (userMap.get(s.email.toLowerCase()) ?? null) : null;
 
       let dbYear = parseInt(String(s.year || '0'), 10);
       if (!isNaN(dbYear) && dbYear >= 1 && dbYear <= 4) {
@@ -106,7 +109,7 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
         year: isNaN(dbYear) || dbYear === 0 ? referenceYear + 3 : dbYear,
         section: s.section ? String(s.section) : null,
         placementStatus: 'not_placed',
-        collegeEmail: s.email || s.college_email || null,
+        collegeEmail: s.email || null,
         personalEmail: s.personal_email || s.personalEmail || null,
         phone: s.phone ? String(s.phone) : null,
         address: s.address ? String(s.address) : null,
@@ -127,8 +130,9 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
 
   if (studentsPayload.length === 0) return [];
 
-  const userIds = Array.from(new Set(studentsPayload.map((s) => s.userId)));
+  const userIds = Array.from(new Set(studentsPayload.map((s) => s.userId).filter(Boolean) as string[]));
   const regNos = Array.from(new Set(studentsPayload.map((s) => s.registerNumber)));
+  const rollNos = Array.from(new Set(studentsPayload.map((s) => s.rollNumber).filter(Boolean) as string[]));
   const collegeEmails = Array.from(
     new Set(studentsPayload.map((s) => s.collegeEmail?.toLowerCase()).filter(Boolean) as string[])
   );
@@ -137,20 +141,23 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
     where: {
       deletedAt: null,
       OR: [
-        { userId: { in: userIds } },
         { registerNumber: { in: regNos } },
+        ...(rollNos.length > 0 ? [{ rollNumber: { in: rollNos } }] : []),
+        ...(userIds.length > 0 ? [{ userId: { in: userIds } }] : []),
         ...(collegeEmails.length > 0 ? [{ collegeEmail: { in: collegeEmails } }] : []),
       ],
     },
-    select: { id: true, userId: true, registerNumber: true, collegeEmail: true },
+    select: { id: true, userId: true, registerNumber: true, rollNumber: true, collegeEmail: true },
   });
 
   const existingByUserId = new Map<string, (typeof existingStudents)[number]>();
   const existingByRegNo = new Map<string, (typeof existingStudents)[number]>();
+  const existingByRollNo = new Map<string, (typeof existingStudents)[number]>();
   const existingByEmail = new Map<string, (typeof existingStudents)[number]>();
   for (const st of existingStudents) {
     if (st.userId) existingByUserId.set(st.userId, st);
     existingByRegNo.set(st.registerNumber, st);
+    if (st.rollNumber) existingByRollNo.set(st.rollNumber, st);
     if (st.collegeEmail) existingByEmail.set(st.collegeEmail.toLowerCase(), st);
   }
 
@@ -173,15 +180,17 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
 
   for (const payload of studentsPayload) {
     const match =
-      existingByUserId.get(payload.userId) ??
-      (payload.collegeEmail ? existingByEmail.get(payload.collegeEmail.toLowerCase()) : undefined) ??
-      existingByRegNo.get(payload.registerNumber);
+      existingByRegNo.get(payload.registerNumber) ??
+      (payload.rollNumber ? existingByRollNo.get(payload.rollNumber) : undefined) ??
+      (payload.userId ? existingByUserId.get(payload.userId) : undefined) ??
+      (payload.collegeEmail ? existingByEmail.get(payload.collegeEmail.toLowerCase()) : undefined);
 
     if (match) {
+      const resolvedUserId = payload.userId ?? match.userId ?? null;
       const updated = await prisma.student.update({
         where: { id: match.id },
         data: {
-          userId: payload.userId,
+          userId: resolvedUserId ?? undefined,
           registerNumber: payload.registerNumber,
           rollNumber: payload.rollNumber ?? undefined,
           name: payload.name ?? undefined,
@@ -222,9 +231,9 @@ export async function bulkCreateStudents(studentsData: RawStudentInput[]) {
           updatedAt: true,
         },
       });
-      if (payload.name) {
+      if (payload.name && resolvedUserId) {
         await prisma.user.update({
-          where: { id: payload.userId },
+          where: { id: resolvedUserId },
           data: { name: payload.name },
         });
       }

@@ -217,7 +217,7 @@ export function StudentTable({
                   <td className="px-6 py-4">
                     <div>
                       <p className="text-sm font-bold text-foreground">
-                        {student.dept} {student.section ? `• Sec ${student.section}` : ""}
+                        {student.dept} {student.section ? `• ${student.section}` : ""}
                       </p>
                       <p className="text-[11px] font-medium text-muted uppercase tracking-wider">{student.year}</p>
                     </div>

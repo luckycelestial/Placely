@@ -204,7 +204,7 @@ test.describe("Multi-User Concurrent Swarm E2E", () => {
           await expect(s3Page.getByText(/Preferred City/i)).toBeVisible();
           await s3Page.getByPlaceholder("Your answer").fill("Bengaluru");
           await s3Page.getByRole("button", { name: /Submit/i }).click();
-          await expect(s3Page.getByText(/submitted|thank you|already submitted/i)).toBeVisible({
+          await expect(s3Page.getByText(/submitted|thank you|already submitted/i).first()).toBeVisible({
             timeout: 15_000,
           });
         })(),

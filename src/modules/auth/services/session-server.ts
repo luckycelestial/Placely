@@ -87,13 +87,23 @@ async function getSupabaseJwksKey(kid: string, supabaseUrl: string): Promise<cry
  * - `null` if invalid/expired
  * - `undefined` if algorithm/JWKS requires falling back to `serverDb.auth.getUser`
  */
-async function verifyAccessTokenFast(token: string): Promise<{ id: string; email?: string } | null | undefined> {
+async function verifyAccessTokenFast(
+  token: string
+): Promise<{ id: string; email?: string; user_metadata?: Record<string, unknown> } | null | undefined> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [headerB64, payloadB64, sigB64] = parts;
 
   let header: { alg?: string; kid?: string };
-  let payload: { sub?: string; email?: string; exp?: number; iss?: string; aud?: string; role?: string };
+  let payload: {
+    sub?: string;
+    email?: string;
+    exp?: number;
+    iss?: string;
+    aud?: string;
+    role?: string;
+    user_metadata?: Record<string, unknown>;
+  };
   try {
     header = JSON.parse(Buffer.from(headerB64, "base64url").toString("utf8"));
     payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
@@ -131,7 +141,11 @@ async function verifyAccessTokenFast(token: string): Promise<{ id: string; email
   );
   if (!valid) return null;
 
-  return { id: payload.sub, email: typeof payload.email === "string" ? payload.email : undefined };
+  return {
+    id: payload.sub,
+    email: typeof payload.email === "string" ? payload.email : undefined,
+    user_metadata: payload.user_metadata,
+  };
 }
 
 function hashTokenKey(token: string): string {
@@ -219,7 +233,9 @@ export function applyAuthCookiesToResponse(
   return res;
 }
 
-export async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | "email">): Promise<AuthenticatedUser | null> {
+export async function resolveDbUserIdentity(
+  user: Pick<SupabaseAuthUser, "id" | "email"> & { user_metadata?: Record<string, unknown> }
+): Promise<AuthenticatedUser | null> {
   if (!isAllowedInstitutionalEmail(user.email)) {
     return {
       id: user.id,
@@ -235,9 +251,17 @@ export async function resolveDbUserIdentity(user: Pick<SupabaseAuthUser, "id" | 
 
   let provisionedStudentId: string | undefined;
   if (!dbUser && user.email) {
+    const meta = user.user_metadata;
+    const rawDisplayName =
+      typeof meta?.full_name === "string"
+        ? meta.full_name
+        : typeof meta?.name === "string"
+          ? meta.name
+          : undefined;
     const provisioned = await provisionSeceStudentAccount({
       authUserId: user.id,
       email: user.email,
+      displayName: rawDisplayName,
     });
     if (provisioned) {
       dbUser = provisioned.user;

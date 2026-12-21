@@ -128,24 +128,31 @@ export async function createStudentAtomic(studentData: CreateStudentInput) {
       : parseInt(studentData.year, 10);
 
   return prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: {
-        name: studentData.name,
-        email: studentData.email || `${studentData.regNo}@placely.edu`.toLowerCase(),
-        role: 'student',
-        status: 'active',
-      },
-    });
+    const normalizedEmail = studentData.email?.trim().toLowerCase() || null;
+    let userId: string | null = null;
+    if (normalizedEmail) {
+      const user = await tx.user.upsert({
+        where: { email: normalizedEmail },
+        update: { name: studentData.name },
+        create: {
+          name: studentData.name,
+          email: normalizedEmail,
+          role: 'student',
+          status: 'active',
+        },
+      });
+      userId = user.id;
+    }
 
     const student = await tx.student.create({
       data: {
-        userId: user.id,
+        userId,
         name: studentData.name,
         registerNumber: studentData.regNo,
         department: studentData.dept,
         year: gradYear,
         placementStatus: 'not_placed',
-        collegeEmail: studentData.email || null,
+        collegeEmail: normalizedEmail,
         personalEmail: studentData.personalEmail || studentData.personal_email || null,
       },
     });

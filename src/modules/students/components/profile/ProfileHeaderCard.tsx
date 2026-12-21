@@ -151,7 +151,7 @@ export function ProfileHeaderCard({
                 {student?.register_number && (
                   <Chip icon={LuBook} label="Reg." value={student.register_number} />
                 )}
-                {student?.roll_number && <Chip icon={LuHash} label="Roll" value={student.roll_number} />}
+                <Chip icon={LuHash} label="Roll" value={student?.roll_number || "Pending"} />
                 {student?.gender && <Chip icon={LuUser} label="" value={student.gender} />}
                 {dobFormatted && <Chip icon={LuCalendar} label="DOB" value={dobFormatted} />}
                 <Chip icon={LuGraduationCap} label="CGPA" value={`${aggregateCgpa} / 10`} highlight />
